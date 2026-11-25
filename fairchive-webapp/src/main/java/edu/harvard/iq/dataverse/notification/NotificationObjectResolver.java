@@ -21,6 +21,8 @@ import static edu.harvard.iq.dataverse.persistence.user.NotificationType.CHECKSU
 import static edu.harvard.iq.dataverse.persistence.user.NotificationType.CREATEACC;
 import static edu.harvard.iq.dataverse.persistence.user.NotificationType.CREATEDS;
 import static edu.harvard.iq.dataverse.persistence.user.NotificationType.CREATEDV;
+import static edu.harvard.iq.dataverse.persistence.user.NotificationType.SUBMITTEDDV;
+import static edu.harvard.iq.dataverse.persistence.user.NotificationType.RETURNEDDV;
 import static edu.harvard.iq.dataverse.persistence.user.NotificationType.FILESYSTEMIMPORT;
 import static edu.harvard.iq.dataverse.persistence.user.NotificationType.GRANTFILEACCESS;
 import static edu.harvard.iq.dataverse.persistence.user.NotificationType.GRANTFILEACCESSINFO;
@@ -41,24 +43,24 @@ import static edu.harvard.iq.dataverse.persistence.user.NotificationType.SUBMITT
 @Stateless
 public class NotificationObjectResolver {
 
-    @Inject
     private DataverseRepository dataverseRepository;
-    @Inject
     private DatasetRepository datasetRepository;
-    @Inject
     private DataFileRepository dataFileRepository;
-    @Inject
     private DatasetVersionRepository datasetVersionRepository;
-    @Inject
     private FileMetadataRepository fileMetadataRepository;
 
     // -------------------- CONSTRUCTORS --------------------
 
-    @Deprecated /* JEE requirement*/
-    public NotificationObjectResolver() {
-    }
+    public NotificationObjectResolver() {}
 
-    public NotificationObjectResolver(DataverseRepository dataverseRepository, DatasetRepository datasetRepository, DataFileRepository dataFileRepository, DatasetVersionRepository datasetVersionRepository, FileMetadataRepository fileMetadataRepository) {
+    @Inject
+    public NotificationObjectResolver(
+    		final DataverseRepository dataverseRepository, 
+    		final DatasetRepository datasetRepository, 
+    		final DataFileRepository dataFileRepository, 
+    		final DatasetVersionRepository datasetVersionRepository, 
+    		final FileMetadataRepository fileMetadataRepository) {
+    	
         this.dataverseRepository = dataverseRepository;
         this.datasetRepository = datasetRepository;
         this.dataFileRepository = dataFileRepository;
@@ -68,7 +70,7 @@ public class NotificationObjectResolver {
 
     // -------------------- LOGIC --------------------
 
-    public void resolve(NotificationObjectVisitor visitor) {
+    public void resolve(final NotificationObjectVisitor visitor) {
         UserNotification userNotification = visitor.getNotification();
 
         Long objectId = userNotification.getObjectId();
@@ -98,6 +100,8 @@ public class NotificationObjectResolver {
 
                 break;
             case CREATEDV:
+            case SUBMITTEDDV:
+            case RETURNEDDV:
                 dataverseRepository.findById(objectId).ifPresent(visitor::handleDataverse);
                 break;
 
@@ -124,6 +128,7 @@ public class NotificationObjectResolver {
                 datasetVersionRepository.findById(objectId).ifPresent(visitor::handleDatasetVersion);
                 break;
 
+            
             case MAPLAYERDELETEFAILED:
                 fileMetadataRepository.findById(objectId).ifPresent(visitor::handleFileMetadata);
                 break;

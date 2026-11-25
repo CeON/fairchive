@@ -366,6 +366,56 @@
                                                 </o:param>
                                             </h:outputFormat>
                                         </ui:fragment>
+                                        
+                                        <ui:fragment rendered="#{item.type == 'SUBMITTEDDV'}">
+                                            <h:outputFormat value="#{bundle['notification.wasSubmittedForReview.dataverse']}" 
+                                                           escape="false">
+                                                <o:param>
+                                                    <a href="/dataverse/#{item.theObject.getAlias()}&amp;faces-redirect=true" 
+                                                       title="#{item.theObject.getDisplayName()}">#{item.theObject.getDisplayName()}</a>
+                                                </o:param>
+                                                <o:param>
+                                                    <a href="/dataverse/#{item.theObject.getOwner().getAlias()}" 
+                                                       title="#{item.theObject.getOwner().getDisplayName()}">#{item.theObject.getOwner().getDisplayName()}</a>
+                                                </o:param>
+                                                <o:param>
+                                                    #{item.requestorName}
+                                                </o:param>
+                                                <o:param>
+                                                    #{item.requestorEmail}
+                                                </o:param>
+                                                <o:param rendered="#{not empty item.additionalMessage}">
+                                                    #{bundle['notification.wasSubmittedForReview.contributorMessage.prefix']
+                                                        .concat(" ")
+                                                        .concat(DataverseUserPage.getLimitedAdditionalMessage(item.additionalMessage))}
+                                                </o:param>
+                                            </h:outputFormat>
+                                        </ui:fragment>
+                                        
+                                        <ui:fragment rendered="#{item.type == 'RETURNEDDV'}">
+                                            <h:outputFormat value="#{bundle['notification.wasReturnedByReviewer.dataverse']}" 
+                                                            escape="false">
+                                                <o:param>
+                                                    <a href="/dataverse/#{item.theObject.getAlias()}&amp;faces-redirect=true" 
+                                                       title="#{item.theObject.getDisplayName()}">#{item.theObject.getDisplayName()}</a>
+                                                </o:param>
+                                                <o:param>
+                                                    <a href="/dataverse/#{item.theObject.getOwner().getAlias()}" 
+                                                       title="#{item.theObject.getOwner().getDisplayName()}">#{item.theObject.getOwner().getDisplayName()}</a>
+                                                </o:param>
+                                                <o:param>
+                                                    #{DataverseUserPage.getLimitedAdditionalMessage(item.additionalMessage)}
+                                                </o:param>
+                                            </h:outputFormat>
+                                            <h:outputFormat value="#{bundle['notification.replyTo']}" 
+                                                            escape="false">
+                                                <o:param>
+                                                    <a href="mailto:#{item.replyTo}">#{item.replyTo}</a>
+                                                </o:param>
+                                            </h:outputFormat>
+                                        </ui:fragment>
+                                        
+                                        
                                         <ui:fragment rendered="#{item.type == 'PUBLISHEDDS'}">
                                             <h:outputFormat value="#{bundle['notification.wasPublished']}" 
                                                             escape="false">

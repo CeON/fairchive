@@ -103,12 +103,24 @@ alter sequence datasetlock_id_seq restart with 1;
 
 delete from dvObject where dtype = 'Dataset';
 
+-- delete all harvesting clients
+
+delete from clientharvestrun;
+
+delete from harvestingclient;
+
 -- delete dateverses except first
 
-delete from dataverse  where id > 1;
+delete from dataverselock;
 
-delete from dataversecontact where dataverse_id > 1;
+delete from dataversecontact where version_id not in (select id from dataverseversion where dataverse_id = 1);
 alter sequence dataversecontact_id_seq restart with 2;
+
+delete from dataversetheme where version_id not in (select id from dataverseversion where dataverse_id = 1);
+
+delete from dataverseversion where dataverse_id > 1;
+
+delete from dataverse  where id > 1;
 
 delete from dataversefacet where dataverse_id > 1;
 
@@ -117,8 +129,6 @@ delete from dataversesubjects where dataverse_id > 1;
 delete from roleassignment where definitionpoint_id > 1;
 
 delete from dataverse_metadatablock where dataverse_id > 1;
-
-delete from dataversetheme where dataverse_id > 1;
 
 delete from "template" where dataverse_id > 1;
 
@@ -145,9 +155,9 @@ delete from dataverserole where owner_id > 1;
 delete from dvobject where dtype = 'Dataverse'  and id > 1;
 
 -- rename root repository
-update dataverse set alias = 'root' where id =1;
-update dataverse set "name" = 'Repozytorium główne' where id =1;
-update dataverse set affiliation = NULL where id =1;
+update dataverseversion set alias = 'root' where dataverse_id =1;
+update dataverseversion set "name" = 'Repozytorium główne' where dataverse_id =1;
+update dataverseversion set affiliation = NULL where dataverse_id =1;
 
 -- clead action log
 delete from actionlogrecord;

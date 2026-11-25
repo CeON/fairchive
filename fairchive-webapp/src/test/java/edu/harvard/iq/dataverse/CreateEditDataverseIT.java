@@ -8,6 +8,9 @@ import static edu.harvard.iq.dataverse.persistence.dataverse.DataverseTheme.DEFA
 import static edu.harvard.iq.dataverse.persistence.dataverse.DataverseTheme.DEFAULT_TEXT_COLOR;
 import static edu.harvard.iq.dataverse.persistence.dataverse.DataverseTheme.Alignment.LEFT;
 import static edu.harvard.iq.dataverse.persistence.dataverse.DataverseTheme.ImageFormat.SQUARE;
+import static edu.harvard.iq.dataverse.persistence.user.NotificationType.CREATEDV;
+import static edu.harvard.iq.dataverse.persistence.user.NotificationType.RETURNEDDV;
+import static edu.harvard.iq.dataverse.persistence.user.NotificationType.SUBMITTEDDV;
 import static java.util.Collections.singletonMap;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.anyString;
@@ -51,6 +54,9 @@ import edu.harvard.iq.dataverse.persistence.dataverse.DataverseRepository;
 import edu.harvard.iq.dataverse.persistence.dataverse.DataverseVersion;
 import edu.harvard.iq.dataverse.persistence.user.AuthenticatedUserRepository;
 import edu.harvard.iq.dataverse.persistence.user.DataverseRoleRepository;
+import edu.harvard.iq.dataverse.persistence.user.UserNotification;
+import edu.harvard.iq.dataverse.persistence.user.UserNotificationQuery;
+import edu.harvard.iq.dataverse.persistence.user.UserNotificationQueryResult;
 import edu.harvard.iq.dataverse.persistence.user.UserNotificationRepository;
 import edu.harvard.iq.dataverse.search.LastSearchValue;
 import edu.harvard.iq.dataverse.search.SearchIncludeFragment;
@@ -117,8 +123,7 @@ public class CreateEditDataverseIT extends WebappArquillianDeployment {
     @Inject
     private SettingsServiceBean settings;
     @Inject 
-    private SolrIndexServiceBean solrIndexService;;
-    
+    private SolrIndexServiceBean solrIndexService;
 	
     private UIMessages ui = Mockito.mock(UIMessages.class);
 	private CreateEditDataversePage createEditPage;
@@ -904,6 +909,10 @@ public class CreateEditDataverseIT extends WebappArquillianDeployment {
 				assertThat(result.isUnderEmbargo()).isFalse();
 			});
 		
+		//verifiy notifications
+		UserNotification notification = getMostRecentNotification();
+		assertThat(notification.getType()).isEqualTo(CREATEDV);
+
 		// open dataverse page
 		this.dataversePage = newDataversePage();
 		this.dataversePage.setDataverseId(this.createEditPage.getDataverse().getId());
@@ -921,7 +930,7 @@ public class CreateEditDataverseIT extends WebappArquillianDeployment {
 		assertThat(this.dataversePage.displaySubmitForReviewButton()).isTrue();
 		assertThat(this.dataversePage.disabledSubmitForReviewButton()).isFalse();
 		assertThat(this.dataversePage.displayPublishButton()).isFalse();
-		
+			
 		// send for review
 		this.dataversePage.getSubmitForReviewDialog().clear();
 		this.dataversePage.getSubmitForReviewDialog().setMessage("message1");
@@ -959,6 +968,10 @@ public class CreateEditDataverseIT extends WebappArquillianDeployment {
 		
 		// decline review - return collection to author
 		logInAdmin();
+		
+		//verifiy notifications
+		notification = getMostRecentNotification();
+		assertThat(notification.getType()).isEqualTo(SUBMITTEDDV);
 		
 		// open new dataverse page
 		this.dataversePage = newDataversePage();
@@ -1006,6 +1019,10 @@ public class CreateEditDataverseIT extends WebappArquillianDeployment {
 		
 		//send for review again
 		logInRegularUser();
+		
+		//verifiy notifications
+		notification = getMostRecentNotification();
+		assertThat(notification.getType()).isEqualTo(RETURNEDDV);
 		
 		// open new dataverse page
 		this.dataversePage = newDataversePage();
@@ -1233,19 +1250,23 @@ public class CreateEditDataverseIT extends WebappArquillianDeployment {
 	
 	//--------------------------------------------------------------------------
 	private void loginUserById(final Long id) {
+		
 		this.session.logOut();
 		this.session.logIn(this.userRepository.getById(id));
 	}
 	//--------------------------------------------------------------------------
 	private void logInAdmin() {
+		
 		loginUserById(1L);
 	}
 	//--------------------------------------------------------------------------
 	private void logInRegularUser() {
+		
 		loginUserById(3L);
 	}
 	//--------------------------------------------------------------------------
 	private CreateEditDataversePage newEditPage() {
+		
 		final PermissionsWrapper permissionsWrapper = newPermissionsWrapper();	
 		return new CreateEditDataversePage(this.dataverseService,
 				permissionsWrapper, this.session, this.config,
@@ -1253,6 +1274,7 @@ public class CreateEditDataverseIT extends WebappArquillianDeployment {
 	}
 	//--------------------------------------------------------------------------
 	private DataversePage newDataversePage() {
+		
 	    final PermissionsWrapper permissionsWrapper = newPermissionsWrapper();	
 		return new DataversePage(this.dataverseRepository, this.dataverseService,
 				this.featuredDataverseService, this.permissionService , 
@@ -1264,6 +1286,7 @@ public class CreateEditDataverseIT extends WebappArquillianDeployment {
 	}
 	//--------------------------------------------------------------------------
 	private PermissionsWrapper newPermissionsWrapper() {
+		
 		final DataverseRequestServiceBean requestService = 
 				new DataverseRequestServiceBean(this.session, null);
 		final NavigationWrapper navigationWrapper = 
@@ -1273,6 +1296,7 @@ public class CreateEditDataverseIT extends WebappArquillianDeployment {
 	}
 	//--------------------------------------------------------------------------
 	private DataverseHeaderFragment newHeaderFragment() {
+		
 		final PermissionsWrapper permissionsWrapper = newPermissionsWrapper();	
 		return new DataverseHeaderFragment(this.dataverseService, permissionsWrapper, 
 				this.config, Mockito.mock(DataFileServiceBean.class),
@@ -1284,6 +1308,7 @@ public class CreateEditDataverseIT extends WebappArquillianDeployment {
 	
 	//--------------------------------------------------------------------------
 	private ThumbnailServiceWrapper newThumbnailServiceWrapper() {
+		
 		final PermissionsWrapper permissionsWrapper = newPermissionsWrapper();	
 		return new ThumbnailServiceWrapper(permissionsWrapper, this.dataverseDao, 
 				this.datasetVersionService, this.dataFileService, 
@@ -1292,6 +1317,7 @@ public class CreateEditDataverseIT extends WebappArquillianDeployment {
 	
 	//--------------------------------------------------------------------------
 	private SearchIncludeFragment newSearchIncludeFragment() {
+		
 		final ThumbnailServiceWrapper thumbnailService = newThumbnailServiceWrapper();
 		final HttpServletRequest request = Mockito.mock(HttpServletRequest.class);
 		final SearchIncludeFragment fragment = new SearchIncludeFragment(
@@ -1308,6 +1334,17 @@ public class CreateEditDataverseIT extends WebappArquillianDeployment {
 	
 	//--------------------------------------------------------------------------
 	private void publishRootDataverse() {
+		
 		this.dataverseService.publish(this.dataverseService.findById(1L).get());
+	}
+	
+	//--------------------------------------------------------------------------
+	private UserNotification getMostRecentNotification() {
+		
+		final UserNotificationQueryResult result = this.userNotificationRepository
+        		.query(UserNotificationQuery.newQuery()
+                .withUserId(this.session.isUserLoggedIn() ? this.session.getAuthenticatedUser().getId() : null)
+                .withAscending(true));
+		return result.getResult().get(result.getResult().size() -1);
 	}
 }
