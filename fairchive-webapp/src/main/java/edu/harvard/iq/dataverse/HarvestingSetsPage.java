@@ -83,6 +83,7 @@ public class HarvestingSetsPage implements java.io.Serializable {
     private String newSetSpec = "";
     private String newSetDescription = "";
     private String newSetQuery = "";
+    private boolean newSetIncludeHarvested;
 
     public String getNewSetSpec() {
         return newSetSpec;
@@ -106,6 +107,14 @@ public class HarvestingSetsPage implements java.io.Serializable {
 
     public void setNewSetQuery(String newSetQuery) {
         this.newSetQuery = newSetQuery;
+    }
+
+    public boolean isNewSetIncludeHarvested() {
+        return newSetIncludeHarvested;
+    }
+
+    public void setNewSetIncludeHarvested(boolean newSetIncludeHarvested) {
+        this.newSetIncludeHarvested = newSetIncludeHarvested;
     }
 
     public int getOaiServerStatusRadio() {
@@ -203,6 +212,7 @@ public class HarvestingSetsPage implements java.io.Serializable {
         this.newSetSpec = "";
         this.newSetDescription = "";
         this.newSetQuery = "";
+        this.newSetIncludeHarvested = false;
 
         this.pageMode = PageMode.CREATE;
         this.setSpecValidated = false;
@@ -216,6 +226,7 @@ public class HarvestingSetsPage implements java.io.Serializable {
         this.newSetSpec = oaiSet.getSpec();
         this.newSetDescription = oaiSet.getDescription();
         this.newSetQuery = oaiSet.getDefinition();
+        this.newSetIncludeHarvested = oaiSet.isIncludeHarvested();
 
         this.pageMode = PageMode.EDIT;
         this.setSpecValidated = false;
@@ -238,6 +249,7 @@ public class HarvestingSetsPage implements java.io.Serializable {
         newOaiSet.setName(getNewSetSpec());
         newOaiSet.setDescription(getNewSetDescription());
         newOaiSet.setDefinition(getNewSetQuery());
+        newOaiSet.setIncludeHarvested(isNewSetIncludeHarvested());
 
         boolean success = false;
 
@@ -280,6 +292,9 @@ public class HarvestingSetsPage implements java.io.Serializable {
         // Note that the nickname is not editable:
         oaiSet.setDefinition(getNewSetQuery());
         oaiSet.setDescription(getNewSetDescription());
+        if (!oaiSet.isDefaultSet()) {
+            oaiSet.setIncludeHarvested(isNewSetIncludeHarvested());
+        }
 
         // will try to save it now:
         boolean success = false;
@@ -405,6 +420,14 @@ public class HarvestingSetsPage implements java.io.Serializable {
         return PageMode.VIEW == this.pageMode;
     }
 
+    /**
+     * The "include harvested records" checkbox is offered for named sets
+     * only: the default set always holds local datasets alone.
+     */
+    public boolean displayIncludeHarvestedCheckbox() {
+        return isCreateMode() || (isEditMode() && selectedSet != null && !selectedSet.isDefaultSet());
+    }
+
     public int getSetInfoNumOfDatasets(OAISet oaiSet) {
         if (oaiSet.isDefaultSet()) {
             return getSetInfoNumOfExported(oaiSet);
@@ -413,7 +436,7 @@ public class HarvestingSetsPage implements java.io.Serializable {
         String query = oaiSet.getDefinition();
 
         try {
-            int num = oaiSetService.validateDefinitionQuery(query);
+            int num = oaiSetService.validateDefinitionQuery(query, oaiSet.isIncludeHarvested());
             if (num > -1) {
                 return num;
             }
@@ -438,7 +461,7 @@ public class HarvestingSetsPage implements java.io.Serializable {
     public void validateSetQuery() {
         int datasetsFound = 0;
         try {
-            datasetsFound = oaiSetService.validateDefinitionQuery(getNewSetQuery());
+            datasetsFound = oaiSetService.validateDefinitionQuery(getNewSetQuery(), isNewSetIncludeHarvested());
         } catch (OaiSetException ose) {
             FacesContext.getCurrentInstance().addMessage(getNewSetQueryInputField().getClientId(),
                                                          new FacesMessage(FacesMessage.SEVERITY_ERROR, "", BundleUtil.getStringFromBundle("harvest.search.failed") + ose.getMessage()));

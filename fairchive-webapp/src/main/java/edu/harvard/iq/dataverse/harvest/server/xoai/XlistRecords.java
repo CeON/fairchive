@@ -2,6 +2,7 @@ package edu.harvard.iq.dataverse.harvest.server.xoai;
 
 import static org.dspace.xoai.model.oaipmh.Granularity.Second;
 import static org.dspace.xoai.xml.XmlWriter.defaultContext;
+import static org.slf4j.LoggerFactory.getLogger;
 
 import java.io.IOException;
 import java.io.OutputStream;
@@ -12,6 +13,7 @@ import org.dspace.xoai.model.oaipmh.ListRecords;
 import org.dspace.xoai.model.oaipmh.Record;
 import org.dspace.xoai.model.oaipmh.ResumptionToken;
 import org.dspace.xoai.xml.XmlWriter;
+import org.slf4j.Logger;
 
 import com.lyncode.xml.exceptions.XmlWriteException;
 
@@ -27,8 +29,8 @@ import edu.harvard.iq.dataverse.persistence.dataset.DatasetVersionRepository;
  * XML parsing and writing).
  */
 public class XlistRecords extends ListRecords {
-    private static final byte[] RECORD_START_ELEMENT = "<record>".getBytes();
-    private static final byte[] RECORD_CLOSE_ELEMENT = "</record>".getBytes();
+    private static final Logger log = getLogger(XlistRecords.class);
+
     private static final String RESUMPTION_TOKEN_FIELD = "resumptionToken";
     private static final String EXPIRATION_DATE_ATTRIBUTE = "expirationDate";
     private static final String COMPLETE_LIST_SIZE_ATTRIBUTE = "completeListSize";
@@ -38,11 +40,11 @@ public class XlistRecords extends ListRecords {
     		final DatasetVersionRepository repository, final String dataverseUrl) 
     				throws IOException {
         for (final Record record : this.records) {
-            out.write(RECORD_START_ELEMENT);
-
-            ((Xrecord) record).writeToStream(out, exportService, repository, dataverseUrl);
-
-            out.write(RECORD_CLOSE_ELEMENT);
+            try {
+                out.write(((Xrecord) record).toRecordElement(exportService, repository, dataverseUrl));
+            } catch (final RecordRenderingException e) {
+                log.warn("Skipping OAI record {}: {}", ((Xrecord) record).getGlobalId(), e.getMessage(), e);
+            }
         }
         writeResumptionToken(out);
     }

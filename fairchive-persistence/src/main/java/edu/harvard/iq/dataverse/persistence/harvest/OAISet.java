@@ -73,6 +73,8 @@ public class OAISet implements Serializable, JpaEntity<Long> {
 
     private boolean deleted;
 
+    private boolean includeHarvested;
+
     // -------------------- CONSTRUCTORS --------------------
 
     public OAISet() {
@@ -110,6 +112,14 @@ public class OAISet implements Serializable, JpaEntity<Long> {
 
     public boolean isDeleteInProgress() {
         return this.deleted;
+    }
+
+    /**
+     * Whether harvested datasets matching the set definition are exposed
+     * in this set, next to the local ones.
+     */
+    public boolean isIncludeHarvested() {
+        return includeHarvested;
     }
 
     // -------------------- LOGIC --------------------
@@ -150,6 +160,10 @@ public class OAISet implements Serializable, JpaEntity<Long> {
 
     public void setDeleteInProgress(final boolean inProgress) {
         this.deleted = inProgress;
+    }
+
+    public void setIncludeHarvested(boolean includeHarvested) {
+        this.includeHarvested = includeHarvested;
     }
 
     // -------------------- hashCode & equals --------------------

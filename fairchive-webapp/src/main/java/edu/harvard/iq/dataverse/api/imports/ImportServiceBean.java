@@ -30,6 +30,7 @@ import edu.harvard.iq.dataverse.engine.command.DataverseRequest;
 import edu.harvard.iq.dataverse.engine.command.impl.CreateHarvestedDatasetCommand;
 import edu.harvard.iq.dataverse.engine.command.impl.DeleteDatasetCommand;
 import edu.harvard.iq.dataverse.engine.command.impl.DestroyDatasetCommand;
+import edu.harvard.iq.dataverse.harvest.server.OAIRecordServiceBean;
 import edu.harvard.iq.dataverse.persistence.datafile.DataFile;
 import edu.harvard.iq.dataverse.persistence.dataset.Dataset;
 import edu.harvard.iq.dataverse.persistence.dataset.DatasetField;
@@ -60,6 +61,8 @@ public class ImportServiceBean {
     private ImportDDIServiceBean importDDIService;
     @EJB
     private IndexServiceBean indexService;
+    @EJB
+    private OAIRecordServiceBean oaiRecordService;
     @Inject
     private HarvestedJsonParser harvestedJsonParser;
     @Inject
@@ -166,6 +169,7 @@ public class ImportServiceBean {
             dataset.setFiles(null);
             Dataset merged = em.merge(dataset);
             this.engineSvc.submit(new DeleteDatasetCommand(request, merged));
+            this.oaiRecordService.markOaiRecordsAsRemoved(dataset.getGlobalId().asString());
             return true;
         }
         return false;

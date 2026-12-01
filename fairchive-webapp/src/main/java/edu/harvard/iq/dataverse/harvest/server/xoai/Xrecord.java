@@ -1,8 +1,11 @@
 package edu.harvard.iq.dataverse.harvest.server.xoai;
 
 import static java.nio.charset.StandardCharsets.UTF_8;
+import static org.dspace.xoai.model.oaipmh.Error.Code.CANNOT_DISSEMINATE_FORMAT;
+import static org.dspace.xoai.model.oaipmh.Error.Code.ID_DOES_NOT_EXIST;
 import static org.slf4j.LoggerFactory.getLogger;
 
+import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.OutputStream;
 import java.io.OutputStreamWriter;
@@ -35,6 +38,8 @@ public class Xrecord extends Record {
     private static final byte[] METADATA_FIELD = "metadata".getBytes();
     private static final byte[] METADATA_START_ELEMENT = "<metadata>".getBytes();
     private static final byte[] METADATA_END_ELEMENT = "</metadata>".getBytes();
+    private static final byte[] RECORD_START_ELEMENT = "<record>".getBytes();
+    private static final byte[] RECORD_CLOSE_ELEMENT = "</record>".getBytes();
     private static final byte[] HEADER_FIELD = "header".getBytes();
     private static final byte[] STATUS_ATTRIBUTE = "status".getBytes();
     private static final byte[] IDENTIFIER_FIELD = "identifier".getBytes();
@@ -78,9 +83,36 @@ public class Xrecord extends Record {
         return this;
     }
 
-    public void writeToStream(final OutputStream out, final ExportService exportService, 
-    		final DatasetVersionRepository repository, final String dataverseUrl)
-    				throws IOException {
+    /**
+     * Renders the whole {@code <record>} element of this record into memory,
+     * so that nothing is written to the response for a record that turns
+     * out to be broken.
+     *
+     * @return the record element
+     * @throws RecordRenderingException with {@code idDoesNotExist} if the
+     *         dataset has no released version any more (it was removed
+     *         before the next set export marked its record as deleted), or
+     *         with {@code cannotDisseminateFormat} if its metadata cannot be
+     *         produced in the requested format
+     */
+    public byte[] toRecordElement(final ExportService exportService,
+            final DatasetVersionRepository repository, final String dataverseUrl)
+            throws RecordRenderingException {
+        final ByteArrayOutputStream out = new ByteArrayOutputStream();
+        try {
+            out.write(RECORD_START_ELEMENT);
+            writeToStream(out, exportService, repository, dataverseUrl);
+            out.write(RECORD_CLOSE_ELEMENT);
+            return out.toByteArray();
+        } catch (IOException | RuntimeException e) {
+            throw new RecordRenderingException(CANNOT_DISSEMINATE_FORMAT,
+                    "The metadata of this record cannot be produced in the requested format.", e);
+        }
+    }
+
+    private void writeToStream(final OutputStream out, final ExportService exportService,
+            final DatasetVersionRepository repository, final String dataverseUrl)
+            throws IOException, RecordRenderingException {
         writeItemHeader(out);
 
         // header.getStatus() is only non-null when it's indicating "deleted".
@@ -89,17 +121,13 @@ public class Xrecord extends Record {
                 out.write(METADATA_START_ELEMENT);
 
                 if (this.globalId != null && formatName != null) {
+                    final DatasetVersion version = findLatestReleasedVersion(repository)
+                            .orElseThrow(() -> new RecordRenderingException(ID_DOES_NOT_EXIST,
+                                    "The dataset of this record no longer exists."));
                     try {
-                    	final GlobalId id = new GlobalId(this.globalId);
-                    	final Optional<DatasetVersion> version = repository.
-                    			findLatestReleasedByGlobalId(id.getProtocol(), 
-                    					id.getAuthority(), id.getIdentifier());
-                    	if(version.isPresent()) {
-	                    	final Writer writer = new OutputStreamWriter(out, UTF_8);
-	                        exportService.export(writer, version.get(),
-	                                ExporterType.fromPrefix(formatName).get());                       
-	                        writer.flush();
-                    	}
+                        final Writer writer = new OutputStreamWriter(out, UTF_8);
+                        exportService.export(writer, version, ExporterType.fromPrefix(formatName).get());
+                        writer.flush();
                     } catch (final Exception e) {
                         throw new RuntimeException(e);
                     }
@@ -111,7 +139,12 @@ public class Xrecord extends Record {
         }
         out.flush();
     }
-    
+
+    private Optional<DatasetVersion> findLatestReleasedVersion(final DatasetVersionRepository repository) {
+        final GlobalId id = new GlobalId(this.globalId);
+        return repository.findLatestReleasedByGlobalId(id.getProtocol(), id.getAuthority(), id.getIdentifier());
+    }
+
     private void writeItemHeader(final OutputStream out) throws IOException {
     	
     	out.write(LT);

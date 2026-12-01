@@ -12,7 +12,6 @@ import edu.harvard.iq.dataverse.persistence.dataset.DatasetVersionRepository;
 import org.dspace.xoai.model.oaipmh.Record;
 
 import java.io.IOException;
-import java.io.OutputStream;
 
 /**
  * @author Leonid Andreev
@@ -22,10 +21,6 @@ import java.io.OutputStream;
  */
 
 public class XgetRecord extends GetRecord {
-    private static final String RECORD_FIELD = "record";
-    private static final String RECORD_START_ELEMENT = "<" + RECORD_FIELD + ">";
-    private static final String RECORD_CLOSE_ELEMENT = "</" + RECORD_FIELD + ">";
-
     private Record recordCopy;
 
     public Record getRecord() {
@@ -37,22 +32,20 @@ public class XgetRecord extends GetRecord {
         this.recordCopy = record;
     }
 
-    public void writeToStream(final OutputStream outputStream, 
-    		final ExportService exportService, 
-    		final DatasetVersionRepository repository, final String dataverseUrl) 
-    				throws IOException {
-
+    /**
+     * Renders the {@code <record>} element of the requested record.
+     *
+     * @return the record element
+     * @throws RecordRenderingException if the record element cannot be
+     *         rendered; its code is the OAI-PMH error to answer with
+     * @see Xrecord#toRecordElement
+     */
+    public byte[] toRecordElement(final ExportService exportService,
+            final DatasetVersionRepository repository, final String dataverseUrl)
+            throws IOException, RecordRenderingException {
         if (this.getRecord() == null) {
             throw new IOException("XgetRecord: null Record");
         }
-        Xrecord xrecord = (Xrecord) this.getRecord();
-
-        outputStream.write(RECORD_START_ELEMENT.getBytes());
-        outputStream.flush();
-
-        xrecord.writeToStream(outputStream, exportService, repository, dataverseUrl);
-
-        outputStream.write(RECORD_CLOSE_ELEMENT.getBytes());
-        outputStream.flush();
+        return ((Xrecord) this.getRecord()).toRecordElement(exportService, repository, dataverseUrl);
     }
 }

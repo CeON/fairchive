@@ -128,6 +128,9 @@
                         <p:column width="31%" class="text-center" headerText="#{bundle['harvestserver.tab.header.definition']}">
                             <h:outputText value="#{oaiSet.definition}" rendered="#{!oaiSet.defaultSet}"/> 
                             <h:outputText value="#{bundle['harvestserver.tab.col.definition.default']}" rendered="#{oaiSet.defaultSet}"/>
+                            <div jsf:rendered="#{oaiSet.includeHarvested}">
+                                <span class="label label-default">#{bundle['harvestserver.tab.col.definition.harvestedIncluded']}</span>
+                            </div>
                         </p:column>
                         <p:column width="34%" class="text-center" headerText="#{bundle['harvestserver.tab.header.stats']}">
                             <h:outputFormat rendered="#{!oaiSet.updateInProgress and !oaiSet.deleteInProgress}" value="#{harvestingSetsPage.getSetInfoNumOfDatasets(oaiSet) gt 0 ? bundle['harvestserver.tab.col.stats.results'] : bundle['harvestserver.tab.col.stats.empty']}">
@@ -229,6 +232,15 @@
                                         <p class="help-block" jsf:rendered="#{!harvestingSetsPage.selectedSet.defaultSet and harvestingSetsPage.setQueryValidated and harvestingSetsPage.setQueryResult lt 1}">
                                             <span class="glyphicon glyphicon-exclamation-sign text-danger"/> <h:outputText class="text-danger" value=" #{bundle['harvestserver.newSetDialog.setquery.empty']}"/>
                                         </p>
+                                    </div>
+                                </div>
+                                <div class="form-group" jsf:rendered="#{harvestingSetsPage.displayIncludeHarvestedCheckbox()}">
+                                    <div class="col-sm-offset-3 col-sm-8">
+                                        <p:selectBooleanCheckbox id="setincludeharvested"
+                                                                 value="#{harvestingSetsPage.newSetIncludeHarvested}"
+                                                                 disabled="#{harvestingSetsPage.setQueryValidated}"
+                                                                 itemLabel="#{bundle['harvestserver.newSetDialog.includeHarvested']}"/>
+                                        <p class="help-block">#{bundle['harvestserver.newSetDialog.includeHarvested.helptext']}</p>
                                     </div>
                                 </div>
                                 <!-- the set spec is not editable in "edit existing set" mode; so we just show it here as a label: -->
