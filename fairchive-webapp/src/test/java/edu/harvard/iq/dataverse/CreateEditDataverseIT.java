@@ -552,8 +552,6 @@ public class CreateEditDataverseIT extends WebappArquillianDeployment {
 				assertThat(result.isUnderEmbargo()).isFalse();
 			});
 		
-		// verify that is is not visible publicly
-		
 		// verify that it is not visible publicly
 		this.session.logOut();
 		
@@ -726,7 +724,7 @@ public class CreateEditDataverseIT extends WebappArquillianDeployment {
 				assertThat(result.isUnderEmbargo()).isFalse();
 			});
 		
-		// verify dfaft  it is not visible publicly
+		// verify draft is not visible publicly
 		this.session.logOut();
 		
 		this.dataversePage = newDataversePage();
@@ -736,8 +734,12 @@ public class CreateEditDataverseIT extends WebappArquillianDeployment {
 		
 		
 		//verify solr index
+		this.searchFragment = newSearchIncludeFragment();
+		this.searchFragment.setDataverse(dataverse.getOwner());
+		this.searchFragment.search();
+		
 		assertThat(this.searchFragment.getSearchResultsList())
-		.hasSize(2)
+		.hasSize(1)
 		.anySatisfy(result -> {
 			assertThat(result.getEntityId()).isEqualTo(id);
 			assertThat(result.getName()).isEqualTo("name1");

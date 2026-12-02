@@ -68,7 +68,7 @@ public class SolrPermissionsFinder {
         Map<SolrPermissionType, List<String>> perms = findDvObjectPerms(dataverse,
                 SolrPermissionType.SEARCH, SolrPermissionType.ADD_DATASET);
         return new SolrPermissions(new SearchPermissions(perms.get(SolrPermissionType.SEARCH),
-                    hasBeenPublished(dataverse) ? ALWAYS_PUBLIC : NEVER_PUBLIC),
+                    hasBeenPublished(dataverse) && !dataverse.isDraft() ? ALWAYS_PUBLIC : NEVER_PUBLIC),
                     new SolrPermission(Permission.AddDataset, perms.get(SolrPermissionType.ADD_DATASET)));
     }
 
