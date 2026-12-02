@@ -27,6 +27,7 @@ import edu.harvard.iq.dataverse.dataset.DatasetService;
 import edu.harvard.iq.dataverse.engine.command.DataverseRequest;
 import edu.harvard.iq.dataverse.engine.command.impl.CreateHarvestedDatasetCommand;
 import edu.harvard.iq.dataverse.engine.command.impl.DeleteDatasetCommand;
+import edu.harvard.iq.dataverse.harvest.server.OAIRecordServiceBean;
 import edu.harvard.iq.dataverse.persistence.GlobalId;
 import edu.harvard.iq.dataverse.persistence.dataset.Dataset;
 import edu.harvard.iq.dataverse.persistence.dataset.DatasetField;
@@ -62,6 +63,9 @@ class ImportServiceBeanTest {
 
     @Mock
     private IndexServiceBean indexService;
+
+    @Mock
+    private OAIRecordServiceBean oaiRecordService;
 
     @InjectMocks
     private ImportServiceBean importServiceBean;
@@ -164,6 +168,20 @@ class ImportServiceBeanTest {
     }
 
     @Test
+    void doDeleteHarvestedDataset__marksOaiRecordsAsRemoved() throws Exception {
+        // given
+        Dataset dataset = createDatasetWithInvalidFields();
+        when(datasetService.getDatasetByHarvestInfo(dataverse, harvestIdentifier)).thenReturn(dataset);
+        when(em.merge(dataset)).thenReturn(dataset);
+
+        // when
+        importServiceBean.doDeleteHarvestedDataset(dataverseRequest, harvestingClient, harvestIdentifier);
+
+        // then
+        verify(oaiRecordService).markOaiRecordsAsRemoved("doi:10.5072/FK2/TEST123");
+    }
+
+    @Test
     void doDeleteHarvestedDataset__notHarvestedDataset() throws Exception {
         // given
         when(datasetService.getDatasetByHarvestInfo(dataverse, harvestIdentifier)).thenReturn(null);
@@ -174,7 +192,7 @@ class ImportServiceBeanTest {
 
         // then
         Assertions.assertThat(deleted).isFalse();
-        verifyNoInteractions(indexService, engineSvc);
+        verifyNoInteractions(indexService, engineSvc, oaiRecordService);
     }
 
     @Test

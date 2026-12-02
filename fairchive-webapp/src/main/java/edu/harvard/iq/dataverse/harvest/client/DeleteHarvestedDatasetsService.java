@@ -1,5 +1,6 @@
 package edu.harvard.iq.dataverse.harvest.client;
 
+import edu.harvard.iq.dataverse.harvest.server.OAIRecordServiceBean;
 import edu.harvard.iq.dataverse.persistence.datafile.DataFile;
 import edu.harvard.iq.dataverse.persistence.datafile.DataFileRepository;
 import edu.harvard.iq.dataverse.persistence.dataset.Dataset;
@@ -20,6 +21,7 @@ public class DeleteHarvestedDatasetsService implements Serializable {
 
     private DatasetRepository datasetRepository;
     private DataFileRepository dataFileRepository;
+    private OAIRecordServiceBean oaiRecordService;
 
 
     @Deprecated
@@ -27,9 +29,11 @@ public class DeleteHarvestedDatasetsService implements Serializable {
     }
 
     @Inject
-    public DeleteHarvestedDatasetsService(DatasetRepository datasetRepository, DataFileRepository dataFileRepository) {
+    public DeleteHarvestedDatasetsService(DatasetRepository datasetRepository, DataFileRepository dataFileRepository,
+                                          OAIRecordServiceBean oaiRecordService) {
         this.datasetRepository = datasetRepository;
         this.dataFileRepository = dataFileRepository;
+        this.oaiRecordService = oaiRecordService;
     }
 
     @TransactionAttribute(TransactionAttributeType.REQUIRES_NEW)
@@ -41,5 +45,6 @@ public class DeleteHarvestedDatasetsService implements Serializable {
         logger.fine("removing dataset: " + doomedDataset.getId());
         doomedDataset.setFiles(null);
         datasetRepository.mergeAndDelete(doomedDataset);
+        oaiRecordService.markOaiRecordsAsRemoved(doomedDataset.getGlobalId().asString());
     }
 }

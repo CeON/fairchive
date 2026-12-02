@@ -128,17 +128,10 @@ class OAISetServiceBeanTest {
     @Test
     void expandSetQuery() throws OaiSetException, SolrServerException, IOException {
         // given
-        QueryResponse queryResponse = mock(QueryResponse.class);
-        SolrDocumentList solrDocuments = new SolrDocumentList();
-        solrDocuments.add(new SolrDocument(ImmutableMap.of("entityId", 100L)));
-        solrDocuments.add(new SolrDocument(ImmutableMap.of("entityId", 101L)));
-        when(queryResponse.getResults()).thenReturn(solrDocuments);
-        
-        when(querySanitizer.sanitizeQuery("field:someQuery")).thenReturn("field:sanitizedQuery");
-        when(solrServer.query(any())).thenReturn(queryResponse);
-        
+        mockSolrResponse();
+
         // when
-        List<Long> datasetIds = oaiSetService.expandSetQuery("field:someQuery");
+        List<Long> datasetIds = oaiSetService.expandSetQuery("field:someQuery", false);
         
         // then
         assertThat(datasetIds).containsExactly(100L, 101L);
@@ -150,6 +143,48 @@ class OAISetServiceBeanTest {
                 "dvObjectType:datasets",
                 "isHarvested:false",
                 "publicationStatus:Published");
+    }
+
+    @Test
+    void expandSetQuery__includeHarvested() throws OaiSetException, SolrServerException, IOException {
+        // given
+        mockSolrResponse();
+
+        // when
+        List<Long> datasetIds = oaiSetService.expandSetQuery("field:someQuery", true);
+
+        // then
+        assertThat(datasetIds).containsExactly(100L, 101L);
+        verify(solrServer).query(solrQueryCaptor.capture());
+        assertThat(solrQueryCaptor.getValue().getFilterQueries()).containsExactlyInAnyOrder(
+                "dvObjectType:datasets",
+                "publicationStatus:Published");
+    }
+
+    @Test
+    void expandSetQuery__matchAllQuery() throws OaiSetException, SolrServerException, IOException {
+        // given
+        mockSolrResponse("*:*");
+
+        // when
+        List<Long> datasetIds = oaiSetService.expandSetQuery("*:*", true);
+
+        // then
+        assertThat(datasetIds).containsExactly(100L, 101L);
+    }
+
+    @Test
+    void validateDefinitionQuery__includeHarvested() throws OaiSetException, SolrServerException, IOException {
+        // given
+        mockSolrResponse();
+
+        // when
+        int count = oaiSetService.validateDefinitionQuery("field:someQuery", true);
+
+        // then
+        assertThat(count).isEqualTo(2);
+        verify(solrServer).query(solrQueryCaptor.capture());
+        assertThat(solrQueryCaptor.getValue().getFilterQueries()).doesNotContain("isHarvested:false");
     }
 
     @Test
@@ -180,5 +215,26 @@ class OAISetServiceBeanTest {
         oaiSetService.save(oaiSet);
         // then
         verify(oaiSetRepository).save(oaiSet);
+    }
+
+    // -------------------- PRIVATE --------------------
+
+    private void mockSolrResponse() throws SolrServerException, IOException {
+        when(querySanitizer.sanitizeQuery("field:someQuery")).thenReturn("field:sanitizedQuery");
+        mockSolrResults();
+    }
+
+    private void mockSolrResponse(String query) throws SolrServerException, IOException {
+        when(querySanitizer.sanitizeQuery(query)).thenReturn(query);
+        mockSolrResults();
+    }
+
+    private void mockSolrResults() throws SolrServerException, IOException {
+        QueryResponse queryResponse = mock(QueryResponse.class);
+        SolrDocumentList solrDocuments = new SolrDocumentList();
+        solrDocuments.add(new SolrDocument(ImmutableMap.of("entityId", 100L)));
+        solrDocuments.add(new SolrDocument(ImmutableMap.of("entityId", 101L)));
+        when(queryResponse.getResults()).thenReturn(solrDocuments);
+        when(solrServer.query(any())).thenReturn(queryResponse);
     }
 }

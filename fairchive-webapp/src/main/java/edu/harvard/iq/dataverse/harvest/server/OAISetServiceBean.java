@@ -110,7 +110,7 @@ public class OAISetServiceBean implements java.io.Serializable {
         List<Long> datasetIds;
         try {
             if (!oaiSet.isDefaultSet()) {
-                datasetIds = expandSetQuery(query);
+                datasetIds = expandSetQuery(query, managedSet.isIncludeHarvested());
                 exportLogger.info("set query expanded to " + datasetIds.size() + " datasets.");
             } else {
                 // The default set includes all the local, published datasets. 
@@ -169,13 +169,24 @@ public class OAISetServiceBean implements java.io.Serializable {
         }
     }
 
-    public int validateDefinitionQuery(String query) throws OaiSetException {
-
-        List<Long> resultIds = expandSetQuery(query);
-        return resultIds.size();
+    /**
+     * Counts the datasets a set with the given definition would contain.
+     *
+     * @param includeHarvested whether harvested datasets count as well
+     * @throws OaiSetException when the query is invalid or Solr fails
+     */
+    public int validateDefinitionQuery(String query, boolean includeHarvested) throws OaiSetException {
+        return expandSetQuery(query, includeHarvested).size();
     }
 
-    public List<Long> expandSetQuery(String query) throws OaiSetException {
+    /**
+     * Finds the ids of the published datasets matching a set definition.
+     *
+     * @param includeHarvested whether harvested datasets are included;
+     *                         if not, only local datasets are returned
+     * @throws OaiSetException when the query is invalid or Solr fails
+     */
+    public List<Long> expandSetQuery(String query, boolean includeHarvested) throws OaiSetException {
         // We do not allow "keyword" queries (like "king") - we require
         // that they search on specific fields, for ex., "authorName:king":
         if (query == null || query.indexOf(':') == -1) {
@@ -189,7 +200,9 @@ public class OAISetServiceBean implements java.io.Serializable {
         solrQuery.setQuery(sanitizedQuery);
 
         solrQuery.addFilterQuery(SearchFields.TYPE + ":" + SearchObjectType.DATASETS.getSolrValue());
-        solrQuery.addFilterQuery(SearchFields.IS_HARVESTED + ":" + false);
+        if (!includeHarvested) {
+            solrQuery.addFilterQuery(SearchFields.IS_HARVESTED + ":" + false);
+        }
         solrQuery.addFilterQuery(SearchFields.PUBLICATION_STATUS + ":" + SearchPublicationStatus.PUBLISHED.getSolrValue());
 
         solrQuery.setRows(Integer.MAX_VALUE);

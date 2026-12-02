@@ -102,6 +102,34 @@ class DdiDatasetExportServiceTest {
     }
 
     @Test
+    @DisplayName("Should leave out the version element of a harvested version, which has no number or release time")
+    void datasetJson2ddi__harvestedVersion() throws Exception {
+
+        // given
+        JsonObject json = createObjectBuilder()
+                .add("identifier", "PCA2E3")
+                .add("protocol", "doi")
+                .add("authority", "10.5072/FK2")
+                .add("datasetVersion", createObjectBuilder()
+                    .add("versionState", "RELEASED")
+                    .add("citation", "citation")
+                    .add("metadataBlocks", createObjectBuilder())
+                    .add("files", createArrayBuilder())).build();
+
+        DatasetDTO datasetDTO = new Gson().fromJson(json.toString(), DatasetDTO.class);
+        datasetDTO.setEmbargoActive(false);
+        ByteArrayOutputStream outputStream = new ByteArrayOutputStream();
+
+        // when
+        ddiDatasetExportService.datasetJson2ddi(datasetDTO, outputStream, Collections.emptyMap());
+
+        // then
+        assertThat(outputStream.toString())
+                .contains("<verStmt source=\"archive\"/>")
+                .doesNotContain("<version ");
+    }
+
+    @Test
     @DisplayName("Create DDI from JSON when there are no files")
     void datasetJson2ddi__noFiles() throws Exception {
 

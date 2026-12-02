@@ -222,6 +222,74 @@ class OAIRecordServiceBeanTest {
     }
 
     @Test
+    void updateOaiRecords__harvestedDatasetChangedSinceExport() {
+        // given
+        Dataset dataset = setupDatasetData();
+        dataset.getReleasedVersion().setReleaseTime(null);
+        when(datasetRepository.findById(dataset.getId())).thenReturn(Optional.of(dataset));
+
+        OAIRecord oaiRecord = setupOaiRecord();
+        oaiRecord.setRemoved(false);
+        when(oaiRecordRepository.findBySetName(SET_NAME)).thenReturn(asList(oaiRecord));
+
+        // when
+        oaiRecordServiceBean.updateOaiRecords(SET_NAME, asList(dataset.getId()), logger);
+
+        // then
+        assertThat(oaiRecord.getLastUpdateTime().toInstant()).isEqualTo(utcClock.instant());
+    }
+
+    @Test
+    void updateOaiRecords__harvestedDatasetUnchangedSinceExport() {
+        // given
+        Dataset dataset = setupDatasetData();
+        dataset.getReleasedVersion().setReleaseTime(null);
+        dataset.setLastChangeForExporterTime(dateFrom(OAI_RECORD_UPDATE_TIME - 1));
+        when(datasetRepository.findById(dataset.getId())).thenReturn(Optional.of(dataset));
+
+        OAIRecord oaiRecord = setupOaiRecord();
+        oaiRecord.setRemoved(false);
+        when(oaiRecordRepository.findBySetName(SET_NAME)).thenReturn(asList(oaiRecord));
+
+        // when
+        oaiRecordServiceBean.updateOaiRecords(SET_NAME, asList(dataset.getId()), logger);
+
+        // then
+        assertThat(oaiRecord.getLastUpdateTime().toInstant())
+            .isEqualTo(Instant.ofEpochMilli(OAI_RECORD_UPDATE_TIME));
+    }
+
+    @Test
+    void markOaiRecordsAsRemoved() {
+        // given
+        OAIRecord activeRecord = setupOaiRecord();
+        activeRecord.setRemoved(false);
+        when(oaiRecordRepository.findByGlobalId("doi:nice/ID1")).thenReturn(asList(activeRecord));
+
+        // when
+        oaiRecordServiceBean.markOaiRecordsAsRemoved("doi:nice/ID1");
+
+        // then
+        assertThat(activeRecord.isRemoved()).isTrue();
+        assertThat(activeRecord.getLastUpdateTime().toInstant()).isEqualTo(utcClock.instant());
+    }
+
+    @Test
+    void markOaiRecordsAsRemoved__alreadyRemoved() {
+        // given
+        OAIRecord removedRecord = setupOaiRecord();
+        when(oaiRecordRepository.findByGlobalId("doi:nice/ID1")).thenReturn(asList(removedRecord));
+
+        // when
+        oaiRecordServiceBean.markOaiRecordsAsRemoved("doi:nice/ID1");
+
+        // then
+        assertThat(removedRecord.isRemoved()).isTrue();
+        assertThat(removedRecord.getLastUpdateTime().toInstant())
+            .isEqualTo(Instant.ofEpochMilli(OAI_RECORD_UPDATE_TIME));
+    }
+
+    @Test
     void findEarliestDate() {
         // when
         oaiRecordServiceBean.findEarliestDate();

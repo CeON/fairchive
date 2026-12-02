@@ -23,6 +23,7 @@ import java.math.BigDecimal;
 import java.util.Collections;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
 
@@ -196,8 +197,10 @@ public class DdiDatasetExportService {
         xmlw.writeStartElement("verStmt");
         writeAttribute(xmlw, "source", "archive");
 
-        writeFullElementWithAttributes(xmlw, "version", datasetVersionDTO.getVersionNumber().toString(),
-                XmlAttribute.of("date", datasetVersionDTO.getReleaseTime().substring(0, 10)),
+        // A harvested version has no number and no release time:
+        // the version element is then left out.
+        writeFullElementWithAttributes(xmlw, "version", Objects.toString(datasetVersionDTO.getVersionNumber(), null),
+                XmlAttribute.of("date", StringUtils.substring(datasetVersionDTO.getReleaseTime(), 0, 10)),
                 XmlAttribute.of("type", datasetVersionDTO.getVersionState()));
 
         xmlw.writeEndElement(); // verStmt

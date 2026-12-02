@@ -13,6 +13,7 @@ import java.io.IOException;
 import java.io.OutputStream;
 import java.util.Date;
 import java.util.Optional;
+import java.util.logging.Level;
 import java.util.logging.Logger;
 
 import javax.inject.Inject;
@@ -32,6 +33,7 @@ import org.dspace.xoai.dataprovider.repository.Repository;
 import org.dspace.xoai.dataprovider.repository.RepositoryConfiguration;
 import org.dspace.xoai.dataprovider.repository.SetRepository;
 import org.dspace.xoai.model.oaipmh.DeletedRecord;
+import org.dspace.xoai.model.oaipmh.Error;
 import org.dspace.xoai.model.oaipmh.Granularity;
 import org.dspace.xoai.model.oaipmh.OAIPMH;
 import org.dspace.xoai.model.oaipmh.Verb;
@@ -46,6 +48,7 @@ import edu.harvard.iq.dataverse.export.ExportService;
 import edu.harvard.iq.dataverse.export.spi.Exporter;
 import edu.harvard.iq.dataverse.harvest.server.OAIRecordServiceBean;
 import edu.harvard.iq.dataverse.harvest.server.OAISetServiceBean;
+import edu.harvard.iq.dataverse.harvest.server.xoai.RecordRenderingException;
 import edu.harvard.iq.dataverse.harvest.server.xoai.XdataProvider;
 import edu.harvard.iq.dataverse.harvest.server.xoai.XgetRecord;
 import edu.harvard.iq.dataverse.harvest.server.xoai.XitemRepository;
@@ -282,10 +285,7 @@ public class OAIServlet extends HttpServlet {
 			} else if (isListRecords(request) && !handle.hasErrors()) {
 				writeListRecords(response, handle);
 			} else {
-				XmlWriter xmlWriter = new XmlWriter(response.getOutputStream());
-				xmlWriter.write(handle);
-				xmlWriter.flush();
-				xmlWriter.close();
+				writeResponse(response, handle);
 			}
 
 		} catch (IOException ex) {
@@ -338,8 +338,6 @@ public class OAIServlet extends HttpServlet {
 		final OutputStream out = response.getOutputStream();
 		final Verb verb = handle.getVerb();
 
-		writeHeader(out, handle);
-
 		if (verb == null) {
 			throw new IOException("An error or a valid response must be set");
 		}
@@ -348,14 +346,34 @@ public class OAIServlet extends HttpServlet {
 			throw new IOException("writeListRecords() called on a non-GetRecord verb");
 		}
 
-		out.write(LT);
-		out.write(verb.getType().displayName().getBytes(UTF_8));
-		out.write(GT);
+		try {
+			final byte[] recordElement = ((XgetRecord) verb).toRecordElement(exportService,
+					this.datasetVersionRepository, systemConfig.getDataverseSiteUrl());
 
-		((XgetRecord) verb).writeToStream(out, exportService, this.datasetVersionRepository,
-				systemConfig.getDataverseSiteUrl());
+			writeHeader(out, handle);
 
-		writeFooter(out, verb);
+			out.write(LT);
+			out.write(verb.getType().displayName().getBytes(UTF_8));
+			out.write(GT);
+
+			out.write(recordElement);
+
+			writeFooter(out, verb);
+		} catch (final RecordRenderingException e) {
+			logger.log(Level.WARNING, "Cannot render OAI record: " + e.getMessage(), e);
+			writeResponse(response, new OAIPMH()
+					.withResponseDate(handle.getResponseDate())
+					.withRequest(handle.getRequest())
+					.withError(new Error(e.getMessage()).withCode(e.getCode())));
+		}
+	}
+
+	private static void writeResponse(HttpServletResponse response, OAIPMH oaipmh)
+			throws IOException, XmlWriteException, XMLStreamException {
+		XmlWriter xmlWriter = new XmlWriter(response.getOutputStream());
+		xmlWriter.write(oaipmh);
+		xmlWriter.flush();
+		xmlWriter.close();
 	}
 
 	private static void writeHeader(final OutputStream out, final OAIPMH handle) 

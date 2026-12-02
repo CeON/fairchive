@@ -88,6 +88,17 @@ public class OAIRecordServiceBean implements java.io.Serializable {
         markOaiRecordsAsRemoved(recordMap.values(), setUpdateLogger);
     }
 
+    /**
+     * Marks the OAI records of a dataset as deleted in every set, at once,
+     * instead of waiting for the next set export. Call it in the transaction
+     * that removes the dataset: until it runs, OAI-PMH would serve the record
+     * as active with no metadata to export. Records already marked as deleted
+     * keep their datestamp.
+     */
+    public void markOaiRecordsAsRemoved(String globalId) {
+        markOaiRecordsAsRemoved(oaiRecordRepository.findByGlobalId(globalId), logger);
+    }
+
     public List<OAIRecord> findOaiRecordsByGlobalId(String globalId) {
         return oaiRecordRepository.findByGlobalId(globalId);
     }
@@ -158,13 +169,17 @@ public class OAIRecordServiceBean implements java.io.Serializable {
     }
 
     private boolean isDatasetUpdated(Dataset dataset, OAIRecord record) {
-        Date publishTime = dataset.getReleasedVersion().getReleaseTime();
+        // A version harvested by the DataCite or Dublin Core importer has
+        // no release time: those importers do not set it.
+        boolean isPublishTimeAfterOaiTime = Optional.ofNullable(dataset.getReleasedVersion().getReleaseTime())
+                .map(publishTime -> publishTime.after(record.getLastUpdateTime()))
+                .orElse(false);
 
         boolean isLastModificationTimeAfterOaiTime = dataset.getLastChangeForExporterTime()
                 .map(modificationTime -> modificationTime.after(record.getLastUpdateTime()))
                 .getOrElse(false);
 
-        return publishTime.after(record.getLastUpdateTime()) 
+        return isPublishTimeAfterOaiTime
                 || isLastModificationTimeAfterOaiTime 
                 || hasEmbargoExpiredSinceLastOaiTime(dataset, record);
     }
