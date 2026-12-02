@@ -130,7 +130,8 @@
                         <p:column width="17%" 
                                   class="text-center" 
                                   headerText="#{bundle['harvestclients.tab.header.lastresults']}">
-                            <h:outputText value="#{harvestClient.lastRun.detailedResultLabel}" />
+                            <h:outputText value="#{harvestClient.lastRun.detailedResultLabel}"
+                                          title="#{harvestClient.lastRun.errorMessage}" />
                         </p:column>
                         <p:column width="15%"
                                   class="col-manage-action col-button-action text-center" 
@@ -569,6 +570,62 @@
                                     </div>
                                     <div class="col-sm-offset-3 col-sm-8">
                                         <p class="help-block">#{bundle['harvestclients.newClientDialog.datacite.maxRecords.helptext']}</p>
+                                    </div>
+                                </div>
+
+                                <div class="form-group">
+                                    <div class="col-sm-offset-3 col-sm-8">
+                                        <p:commandLink type="button"
+                                                       id="dataciteDryRunStart"
+                                                       styleClass="btn btn-default"
+                                                       title="#{bundle['harvestclients.newClientDialog.datacite.dryRun.tip']}"
+                                                       disabled="#{harvestingClientsPage.dryRunInProgress}"
+                                                       update="dataciteDryRun dataciteDryRunStart"
+                                                       action="#{harvestingClientsPage.startDryRun()}">
+                                            <span class="glyphicon glyphicon-eye-open"/> #{bundle['harvestclients.newClientDialog.datacite.dryRun']}
+                                        </p:commandLink>
+                                        <h:panelGroup id="dataciteDryRun" layout="block">
+                                            <p:poll interval="3"
+                                                    listener="#{harvestingClientsPage.checkDryRun()}"
+                                                    stop="#{!harvestingClientsPage.dryRunInProgress}"
+                                                    update="dataciteDryRun dataciteDryRunStart"
+                                                    rendered="#{harvestingClientsPage.dryRunInProgress}"/>
+                                            <p class="help-block"
+                                               jsf:rendered="#{harvestingClientsPage.dryRunInProgress}">
+                                                #{bundle['harvestclients.newClientDialog.datacite.dryRun.inProgress']}
+                                            </p>
+                                            <h:panelGroup layout="block" styleClass="alert alert-danger"
+                                                          rendered="#{not empty harvestingClientsPage.dryRunError}">
+                                                <h:outputFormat value="#{bundle['harvestclients.newClientDialog.datacite.dryRun.failed']}">
+                                                    <f:param value="#{harvestingClientsPage.dryRunError}"/>
+                                                </h:outputFormat>
+                                            </h:panelGroup>
+                                            <h:panelGroup layout="block" styleClass="alert alert-info"
+                                                          rendered="#{not empty harvestingClientsPage.dryRunResult}">
+                                                <p>
+                                                    <h:outputFormat value="#{bundle['harvestclients.newClientDialog.datacite.dryRun.result']}">
+                                                        <f:param value="#{harvestingClientsPage.dryRunResult.added}"/>
+                                                        <f:param value="#{harvestingClientsPage.dryRunResult.updated}"/>
+                                                        <f:param value="#{harvestingClientsPage.dryRunResult.removed}"/>
+                                                        <f:param value="#{harvestingClientsPage.dryRunResult.unchanged}"/>
+                                                    </h:outputFormat>
+                                                </p>
+                                                <h:panelGroup layout="block"
+                                                              rendered="#{harvestingClientsPage.displayDryRunRemovedDois()}">
+                                                    <p>#{bundle['harvestclients.newClientDialog.datacite.dryRun.removed']}</p>
+                                                    <ul>
+                                                        <ui:repeat value="#{harvestingClientsPage.dryRunRemovedDoisShown}" var="doi">
+                                                            <li>#{doi}</li>
+                                                        </ui:repeat>
+                                                    </ul>
+                                                    <h:outputFormat value="#{bundle['harvestclients.newClientDialog.datacite.dryRun.removedNotShown']}"
+                                                                    rendered="#{harvestingClientsPage.displayDryRunRemovedNotShown()}">
+                                                        <f:param value="#{harvestingClientsPage.dryRunRemovedNotShown}"/>
+                                                    </h:outputFormat>
+                                                </h:panelGroup>
+                                                <p class="help-block">#{bundle['harvestclients.newClientDialog.datacite.dryRun.note']}</p>
+                                            </h:panelGroup>
+                                        </h:panelGroup>
                                     </div>
                                 </div>
 

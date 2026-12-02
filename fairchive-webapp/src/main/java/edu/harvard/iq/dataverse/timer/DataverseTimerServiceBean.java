@@ -104,6 +104,9 @@ public class DataverseTimerServiceBean implements Serializable {
             logger.info("I am the dedicated timer server. Initializing mother timer.");
 
             removeAllTimers();
+            // no harvest runs yet: a client still marked as harvesting was
+            // left so by a run the previous shutdown interrupted
+            harvestingClientService.resetAllHarvestsInProgress(new Date());
             // create mother timer:
             createMotherTimer();
             // And the export timer (there is only one)
