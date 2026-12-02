@@ -58,10 +58,21 @@ public class License implements Serializable, JpaEntity<Long> {
     @CollectionTable(name = "license_localizedname")
     private List<LocaleText> localizedNames = new ArrayList<>();
 
+    @Column(name="spdx_full_name", nullable = true)
+    private String spdxFullName;
+
+    @Column(name="spdx_identifier", nullable = true)
+    private String spdxIdentifier;
+
+    @Column(name="spdx_url", nullable = true)
+    private String spdxUrl;
+
+    @Column(name="spdx_other_web_page", nullable = true)
+    private String spdxOtherWebPage;
 
     //-------------------- GETTERS --------------------
 
-    /**
+	/**
      * Returns database id of license
      */
     public Long getId() {
@@ -114,6 +125,34 @@ public class License implements Serializable, JpaEntity<Long> {
         return unmodifiableList(this.localizedNames);
     }
 
+    /**
+     * Returns full name for System Package Data Exchange. 
+     */
+    public String getSpdxFullName() {
+		return spdxFullName;
+	}
+
+    /**
+     * Returns identifier for System Package Data Exchange. 
+     */
+	public String getSpdxIdentifier() {
+		return spdxIdentifier;
+	}
+
+    /**
+     * Returns URL for System Package Data Exchange. 
+     */
+
+	public String getSpdxUrl() {
+		return spdxUrl;
+	}
+
+    /**
+     * Returns other web page URL for System Package Data Exchange. 
+     */
+    public String getSpdxOtherWebPage() {
+		return spdxOtherWebPage;
+	}
 
     //-------------------- LOGIC --------------------
 
@@ -194,4 +233,21 @@ public class License implements Serializable, JpaEntity<Long> {
         this.localizedNames = localizedNames;
     }
 
+	public void setSpdxFullName(String spdxFullName) {
+		this.spdxFullName = spdxFullName;
+	}
+	
+	public void setSpdxIdentifier(String spdxIdentifier) {
+		this.spdxIdentifier = spdxIdentifier;
+	}
+
+	public void setSpdxUrl(String spdxUrl) {
+		this.spdxUrl = spdxUrl;
+	}
+	
+	public void setSpdxOtherWebPage(String spdxOtherWebPage) {
+		this.spdxOtherWebPage = spdxOtherWebPage;
+	}
+
+	
 }

@@ -1,5 +1,27 @@
 package edu.harvard.iq.dataverse.license;
 
+import java.io.ByteArrayInputStream;
+import java.io.Serializable;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Locale;
+import java.util.Set;
+import java.util.regex.Pattern;
+
+import javax.faces.application.FacesMessage;
+import javax.faces.component.UIComponent;
+import javax.faces.context.FacesContext;
+import javax.faces.validator.ValidatorException;
+import javax.inject.Inject;
+import javax.inject.Named;
+
+import org.apache.commons.lang3.StringUtils;
+import org.omnifaces.cdi.ViewScoped;
+import org.primefaces.event.FileUploadEvent;
+import org.primefaces.model.DefaultStreamedContent;
+import org.primefaces.model.StreamedContent;
+import org.primefaces.model.file.UploadedFile;
+
 import edu.harvard.iq.dataverse.DataverseSession;
 import edu.harvard.iq.dataverse.PermissionsWrapper;
 import edu.harvard.iq.dataverse.bannersandmessages.validation.ImageValidator;
@@ -13,25 +35,6 @@ import edu.harvard.iq.dataverse.persistence.datafile.license.License;
 import edu.harvard.iq.dataverse.persistence.datafile.license.LicenseRepository;
 import edu.harvard.iq.dataverse.settings.SettingsWrapper;
 import edu.harvard.iq.dataverse.util.SystemConfig;
-import org.apache.commons.lang3.StringUtils;
-import org.omnifaces.cdi.ViewScoped;
-import org.primefaces.event.FileUploadEvent;
-import org.primefaces.model.DefaultStreamedContent;
-import org.primefaces.model.StreamedContent;
-import org.primefaces.model.file.UploadedFile;
-
-import javax.faces.application.FacesMessage;
-import javax.faces.component.UIComponent;
-import javax.faces.context.FacesContext;
-import javax.faces.validator.ValidatorException;
-import javax.inject.Inject;
-import javax.inject.Named;
-import java.io.ByteArrayInputStream;
-import java.io.Serializable;
-import java.util.ArrayList;
-import java.util.List;
-import java.util.Locale;
-import java.util.Set;
 
 
 /**
@@ -43,7 +46,9 @@ import java.util.Set;
 @Named("LicenseListingPage")
 public class LicenseListingPage implements Serializable {
 
-    private DataverseSession session;
+	private static final Pattern ALLOWED_SPDX_IDENTIFIER_CHARS = Pattern.compile("^[a-zA-Z0-9.+-]+$");
+	
+	private DataverseSession session;
     private SettingsWrapper settingsWrapper;
     private PermissionsWrapper permissionsWrapper;
     private LicenseRepository licenseRepository;
@@ -181,7 +186,16 @@ public class LicenseListingPage implements Serializable {
         String valueStr = (String)rawValue;
 
         if (!URLValidator.isURLValid(valueStr)) {
-            String message = BundleUtil.getStringFromBundle("dashboard.license.invalidURL", BundleUtil.getStringFromBundle("dashboard.license.licenseURL"));
+            String message = BundleUtil.getStringFromBundle("dashboard.license.invalidURL", BundleUtil.getStringFromBundle("dashboard.license." + toValidate.getId()));
+            throw new ValidatorException(new FacesMessage(FacesMessage.SEVERITY_ERROR, "", message));
+        }
+    }
+
+    public void validateSpdxIdentifier(FacesContext context, UIComponent toValidate, Object rawValue) throws ValidatorException {
+        String valueStr = (String)rawValue;
+
+        if (!ALLOWED_SPDX_IDENTIFIER_CHARS.matcher(valueStr).matches()) {
+            String message = BundleUtil.getStringFromBundle("dashboard.license.invalidSpdxIdentifier");
             throw new ValidatorException(new FacesMessage(FacesMessage.SEVERITY_ERROR, "", message));
         }
     }
@@ -238,7 +252,12 @@ public class LicenseListingPage implements Serializable {
         licenseDto.setUrl(StringUtils.EMPTY);
         licenseDto.setName(StringUtils.EMPTY);
         licenseDto.setActive(false);
+        licenseDto.setSpdxFullName(StringUtils.EMPTY);
+        licenseDto.setSpdxIdentifier(StringUtils.EMPTY);
+        licenseDto.setSpdxUrl(StringUtils.EMPTY);
+        licenseDto.setSpdxOtherWebPage(StringUtils.EMPTY);
 
+        
         return licenseDto;
     }
 
