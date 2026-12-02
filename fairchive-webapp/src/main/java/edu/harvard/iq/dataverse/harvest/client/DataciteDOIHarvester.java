@@ -6,29 +6,68 @@ import edu.harvard.iq.dataverse.engine.command.DataverseRequest;
 import edu.harvard.iq.dataverse.globalid.DataCiteDoisPage;
 import edu.harvard.iq.dataverse.globalid.DataCiteFindDoiResponse;
 import edu.harvard.iq.dataverse.globalid.DataCiteRestApiClient;
+import edu.harvard.iq.dataverse.harvest.client.DataciteReconciliation.RecordStatus;
+import edu.harvard.iq.dataverse.persistence.dataset.DatasetRepository;
+import edu.harvard.iq.dataverse.persistence.dataset.HarvestedDatasetState;
 import edu.harvard.iq.dataverse.persistence.harvest.HarvestType;
 import edu.harvard.iq.dataverse.persistence.harvest.HarvestingClient;
+import org.apache.http.client.HttpResponseException;
 
+import javax.ejb.AsyncResult;
+import javax.ejb.Asynchronous;
 import javax.ejb.LocalBean;
 import javax.ejb.Stateless;
+import javax.ejb.TransactionAttribute;
 import javax.inject.Inject;
 import java.io.IOException;
-import java.util.List;
+import java.util.LinkedHashMap;
+import java.util.Map;
+import java.util.Optional;
+import java.util.concurrent.Future;
+import java.util.function.Consumer;
 import java.util.logging.Level;
 import java.util.logging.Logger;
 
 import static edu.harvard.iq.dataverse.globalid.DataCiteRestApiClient.FIRST_CURSOR;
 import static edu.harvard.iq.dataverse.globalid.DataCiteRestApiClient.MAX_PAGE_SIZE;
-import static java.util.stream.Collectors.toList;
+import static java.util.Collections.emptyList;
+import static javax.ejb.TransactionAttributeType.NOT_SUPPORTED;
 
 /**
  * Harvests records from the DataCite REST API: the DOIs and the records
  * matching a DataCite search, both as configured with the harvesting client
  * ({@link DataciteHarvesterConfig}).
+ * <p>
+ * A harvest reconciles the client's datasets with what DataCite returns
+ * ({@link DataciteReconciliation}): it imports the records not harvested yet,
+ * replaces the datasets whose records changed since they were harvested,
+ * leaves the others alone, and removes the datasets whose records DataCite no
+ * longer returns &ndash; withdrawn at the source, or out of the query. It
+ * removes nothing unless it read everything DataCite returns.
+ * <p>
+ * Runs outside any transaction: each dataset is imported or removed in a
+ * transaction of its own, so that one failing does not undo the others.
  */
 @Stateless
 @LocalBean
+@TransactionAttribute(NOT_SUPPORTED)
 public class DataciteDOIHarvester implements Harvester {
+
+    private static final Logger logger = Logger.getLogger(DataciteDOIHarvester.class.getCanonicalName());
+
+    /**
+     * DataCite search parameter that limits the fields returned for each
+     * record.
+     */
+    static final String FIELDS_PARAM = "fields[dois]";
+
+    /**
+     * Asks DataCite for the DOI and update time of each record only; enough
+     * for a dry run, which imports nothing.
+     */
+    static final String DRY_RUN_FIELDS = "doi,updated";
+
+    private static final int NOT_FOUND = 404;
 
     @Inject
     private DataCiteRestApiClient dataCiteRestApiClient;
@@ -39,6 +78,12 @@ public class DataciteDOIHarvester implements Harvester {
     @Inject
     private DataciteDatasetMapper dataciteDatasetMapper;
 
+    @Inject
+    private DatasetRepository datasetRepository;
+
+    @Inject
+    private DeleteHarvestedDatasetsService deleteHarvestedDatasetsService;
+
     // -------------------- LOGIC --------------------
 
     @Override
@@ -47,32 +92,77 @@ public class DataciteDOIHarvester implements Harvester {
     }
 
     /**
-     * Imports the configured DOIs, then the records the configured DataCite
-     * search matches (at most {@code maxRecords} of them, failed ones
-     * included). A record that fails is counted as failed and the harvest goes
-     * on; a failed search request ends the harvest.
+     * Reconciles the client's datasets with the records DataCite returns for
+     * its configuration: the records the configured search matches, and the
+     * configured DOIs. A record that fails to import is counted as failed
+     * and the harvest goes on; a failed one that was harvested earlier keeps
+     * its previous dataset.
      * <p>
      * The configuration is validated when it is saved with the client; it is
      * validated again here, since a stored configuration may predate a rule.
      *
-     * @throws ImportException when the client has no valid configuration, or
-     *                         a search request fails
+     * @throws ImportException when the client has no valid configuration, the
+     *         search matches more records than the configuration allows, or
+     *         DataCite cannot be read completely (a failed search request, or
+     *         a configured DOI that fails other than by not being found)
+     *         &ndash; nothing is removed then
      */
     @Override
     public HarvesterResult harvest(DataverseRequest dataverseRequest, HarvestingClient harvestingClient, Logger hdLogger)
             throws ImportException {
         DataciteHarvesterConfig config = readConfig(harvestingClient);
+        DataciteReconciliation reconciliation = new DataciteReconciliation(
+                datasetRepository.findHarvestedDatasetStates(harvestingClient.getId()));
         HarvesterResult rs = new HarvesterResult();
 
-        for (DataciteHarvesterConfig.DOIValue doi : config.getDoiValues()) {
-            importDOI(rs, dataverseRequest, harvestingClient, hdLogger, doi);
-        }
-
-        if (!config.getQueryParams().isEmpty()) {
-            importQueryResults(rs, dataverseRequest, harvestingClient, hdLogger, config);
+        forEachRecord(config, config.getSearchParams(), hdLogger,
+                record -> harvestRecord(rs, dataverseRequest, harvestingClient, hdLogger, reconciliation, record));
+        for (HarvestedDatasetState removed : reconciliation.getRemoved()) {
+            removeDataset(rs, harvestingClient, hdLogger, removed);
         }
 
         return rs;
+    }
+
+    /**
+     * Finds what a harvest with the given configuration would do to the
+     * client's datasets, changing nothing. Reads only the DOI and update time
+     * of each record the search matches.
+     *
+     * @param harvestingClientId the client whose datasets are compared, or
+     *        null for a client not saved yet, which has none
+     * @throws ImportException when the configuration is invalid, or the
+     *         search matches more records than it allows, or DataCite cannot
+     *         be read completely
+     */
+    public DataciteDryRunResult dryRun(DataciteHarvesterConfig config, Long harvestingClientId) throws ImportException {
+        validate(config);
+        DataciteReconciliation reconciliation = new DataciteReconciliation(harvestingClientId == null
+                ? emptyList()
+                : datasetRepository.findHarvestedDatasetStates(harvestingClientId));
+        DataciteDryRunResult result = new DataciteDryRunResult();
+
+        Map<String, String> searchParams = new LinkedHashMap<>(config.getSearchParams());
+        searchParams.put(FIELDS_PARAM, DRY_RUN_FIELDS);
+        forEachRecord(config, searchParams, logger, record -> countRecord(result, reconciliation, record));
+        for (HarvestedDatasetState removed : reconciliation.getRemoved()) {
+            result.addRemovedDoi(removed.getHarvestIdentifier());
+        }
+
+        return result;
+    }
+
+    /**
+     * Runs {@link #dryRun} in the background: reading a large search takes
+     * minutes, about ten seconds per thousand records.
+     *
+     * @return the result; {@link Future#get()} throws, as the cause of its
+     *         exception, the {@link ImportException} {@link #dryRun} throws
+     */
+    @Asynchronous
+    public Future<DataciteDryRunResult> dryRunInBackground(DataciteHarvesterConfig config, Long harvestingClientId)
+            throws ImportException {
+        return new AsyncResult<>(dryRun(config, harvestingClientId));
     }
 
     // -------------------- PRIVATE --------------------
@@ -88,67 +178,138 @@ public class DataciteDOIHarvester implements Harvester {
         }
     }
 
-    private void importDOI(HarvesterResult rs, DataverseRequest dataverseRequest, HarvestingClient harvestingClient, Logger hdLogger, DataciteHarvesterConfig.DOIValue doi) {
+    private static void validate(DataciteHarvesterConfig config) throws ImportException {
         try {
-            importRecord(dataverseRequest, harvestingClient, doi.getFull(),
-                    dataCiteRestApiClient.findDoi(doi.getAuthority(), doi.getId()));
-            rs.incrementHarvested();
-        } catch (Exception e) {
-            rs.incrementFailed();
-            hdLogger.log(Level.SEVERE, "Failed to import DOI (" + doi.getFull() + ") "
-                    + harvestingClient.getName()
-                    + "; "
-                    + e.getMessage(), e);
+            config.validate();
+        } catch (IllegalArgumentException e) {
+            throw new ImportException("Invalid DataCite configuration: " + e.getMessage(), e);
         }
     }
 
-    private void importQueryResults(HarvesterResult rs, DataverseRequest dataverseRequest, HarvestingClient harvestingClient,
-                                    Logger hdLogger, DataciteHarvesterConfig config) throws ImportException {
-        int pageSize = Math.min(MAX_PAGE_SIZE, config.getMaxRecords());
-        int processed = 0;
+    /**
+     * Hands every record DataCite returns for the configuration to the
+     * consumer: those the search matches, then the configured DOIs.
+     */
+    private void forEachRecord(DataciteHarvesterConfig config, Map<String, String> searchParams, Logger hdLogger,
+                               Consumer<DataCiteFindDoiResponse> consumer) throws ImportException {
+        if (!config.getQueryParams().isEmpty()) {
+            forEachSearchResult(config, searchParams, hdLogger, consumer);
+        }
+        for (DataciteHarvesterConfig.DOIValue doi : config.getDoiValues()) {
+            findDoi(doi, hdLogger).ifPresent(consumer);
+        }
+    }
+
+    private void forEachSearchResult(DataciteHarvesterConfig config, Map<String, String> searchParams, Logger hdLogger,
+                                     Consumer<DataCiteFindDoiResponse> consumer) throws ImportException {
         String cursor = FIRST_CURSOR;
-
-        while (cursor != null && processed < config.getMaxRecords()) {
-            DataCiteDoisPage page = searchDois(config, cursor, pageSize);
+        while (cursor != null) {
+            DataCiteDoisPage page = searchDois(config, searchParams, cursor);
             if (FIRST_CURSOR.equals(cursor)) {
-                hdLogger.info("DataCite query " + config.getSearchParams() + " matches "
-                        + page.getMeta().getTotal() + " records; importing at most " + config.getMaxRecords());
+                checkTotal(config, page.getMeta().getTotal(), hdLogger);
             }
-            List<DataCiteFindDoiResponse> records = page.getData().stream()
-                    .limit(config.getMaxRecords() - processed)
-                    .collect(toList());
-            records.forEach(record -> importQueryResult(rs, dataverseRequest, harvestingClient, hdLogger, record));
-            processed += records.size();
-            cursor = records.isEmpty() ? null : DataCiteRestApiClient.nextCursor(page).orElse(null);
+            page.getData().forEach(consumer);
+            cursor = page.getData().isEmpty() ? null : DataCiteRestApiClient.nextCursor(page).orElse(null);
         }
     }
 
-    private DataCiteDoisPage searchDois(DataciteHarvesterConfig config, String cursor, int pageSize) throws ImportException {
+    private static void checkTotal(DataciteHarvesterConfig config, long total, Logger hdLogger) throws ImportException {
+        hdLogger.info("DataCite query " + config.getSearchParams() + " matches " + total + " records");
+        if (total > config.getMaxRecords()) {
+            throw new ImportException("The query matches " + total + " records, the limit is "
+                    + config.getMaxRecords());
+        }
+    }
+
+    private DataCiteDoisPage searchDois(DataciteHarvesterConfig config, Map<String, String> searchParams, String cursor)
+            throws ImportException {
         try {
-            return dataCiteRestApiClient.searchDois(config.getSearchParams(), cursor, pageSize);
+            return dataCiteRestApiClient.searchDois(searchParams, cursor, MAX_PAGE_SIZE);
         } catch (IOException e) {
             throw new ImportException("DataCite query " + config.getSearchParams() + " failed: " + e.getMessage(), e);
         }
     }
 
-    private void importQueryResult(HarvesterResult rs, DataverseRequest dataverseRequest, HarvestingClient harvestingClient,
-                                   Logger hdLogger, DataCiteFindDoiResponse record) {
-        String doi = record.getAttributes().getDoi();
+    /**
+     * Reads a configured DOI.
+     *
+     * @return empty when DataCite has no findable record of it (hidden or
+     *         removed at the source, or mistyped)
+     * @throws ImportException when DataCite fails otherwise
+     */
+    private Optional<DataCiteFindDoiResponse> findDoi(DataciteHarvesterConfig.DOIValue doi, Logger hdLogger)
+            throws ImportException {
         try {
-            importRecord(dataverseRequest, harvestingClient, doi, record);
-            rs.incrementHarvested();
+            return Optional.of(dataCiteRestApiClient.findDoiWithRetries(doi.getAuthority(), doi.getId()));
+        } catch (IOException e) {
+            if (isNotFound(e)) {
+                hdLogger.info("DOI " + doi.getFull() + " is not findable in DataCite");
+                return Optional.empty();
+            }
+            throw new ImportException("Failed to read DOI " + doi.getFull() + " from DataCite: " + e.getMessage(), e);
+        }
+    }
+
+    private static boolean isNotFound(IOException e) {
+        return e instanceof HttpResponseException && ((HttpResponseException) e).getStatusCode() == NOT_FOUND;
+    }
+
+    private void harvestRecord(HarvesterResult rs, DataverseRequest dataverseRequest, HarvestingClient harvestingClient,
+                               Logger hdLogger, DataciteReconciliation reconciliation, DataCiteFindDoiResponse record) {
+        DataCiteFindDoiResponse.Attributes attributes = record.getAttributes();
+        RecordStatus status = reconciliation.classify(attributes.getDoi(), attributes.getUpdated());
+        if (status == RecordStatus.UNCHANGED) {
+            rs.incrementUnchanged();
+        } else if (status != RecordStatus.DUPLICATE) {
+            importRecord(rs, dataverseRequest, harvestingClient, hdLogger, record, status);
+        }
+    }
+
+    private void importRecord(HarvesterResult rs, DataverseRequest dataverseRequest, HarvestingClient harvestingClient,
+                              Logger hdLogger, DataCiteFindDoiResponse record, RecordStatus status) {
+        DataCiteFindDoiResponse.Attributes attributes = record.getAttributes();
+        try {
+            importService.doImportHarvestedDataset(dataverseRequest, harvestingClient, attributes.getDoi(),
+                    dataciteDatasetMapper.toDataset(record), DataciteReconciliation.toUpdateTime(attributes.getUpdated()));
+            if (status == RecordStatus.NEW) {
+                rs.incrementHarvested();
+            } else {
+                rs.incrementUpdated();
+            }
         } catch (Exception e) {
             rs.incrementFailed();
-            hdLogger.log(Level.SEVERE, "Failed to import DOI (" + doi + ") matched by the DataCite query; client "
+            hdLogger.log(Level.SEVERE, "Failed to import DOI (" + attributes.getDoi() + "); client "
                     + harvestingClient.getName()
                     + "; "
                     + e.getMessage(), e);
         }
     }
 
-    private void importRecord(DataverseRequest dataverseRequest, HarvestingClient harvestingClient, String doi,
-                              DataCiteFindDoiResponse record) throws ImportException {
-        importService.doImportHarvestedDataset(dataverseRequest, harvestingClient, doi,
-                dataciteDatasetMapper.toDataset(record));
+    private void removeDataset(HarvesterResult rs, HarvestingClient harvestingClient, Logger hdLogger,
+                               HarvestedDatasetState removed) {
+        try {
+            deleteHarvestedDatasetsService.removeHarvestedDatasetByIdInNewTransaction(removed.getDatasetId());
+            rs.incrementDeleted();
+            hdLogger.info("Removed DOI (" + removed.getHarvestIdentifier() + "), no longer returned by DataCite");
+        } catch (Exception e) {
+            rs.incrementFailed();
+            hdLogger.log(Level.SEVERE, "Failed to remove DOI (" + removed.getHarvestIdentifier() + "); client "
+                    + harvestingClient.getName()
+                    + "; "
+                    + e.getMessage(), e);
+        }
+    }
+
+    private static void countRecord(DataciteDryRunResult result, DataciteReconciliation reconciliation,
+                                    DataCiteFindDoiResponse record) {
+        DataCiteFindDoiResponse.Attributes attributes = record.getAttributes();
+        RecordStatus status = reconciliation.classify(attributes.getDoi(), attributes.getUpdated());
+        if (status == RecordStatus.NEW) {
+            result.incrementAdded();
+        } else if (status == RecordStatus.CHANGED) {
+            result.incrementUpdated();
+        } else if (status == RecordStatus.UNCHANGED) {
+            result.incrementUnchanged();
+        }
     }
 }

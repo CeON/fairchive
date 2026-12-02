@@ -29,11 +29,9 @@ public class CreateHarvestedDatasetCommand extends AbstractCreateDatasetCommand 
      * Marks the import as a metadata change, so that the next OAI set export
      * gives the record a new datestamp and incremental harvesters fetch it.
      * <p>
-     * For now this marks every harvested dataset on every harvest: a
-     * re-harvest deletes and re-creates each dataset, changed or not, so all
-     * of them get a new datestamp. Once re-harvesting detects unchanged
-     * records and updates only the changed ones in place
-     * (kmd-aggregator#26), only real changes should be marked.
+     * A DataCite re-harvest re-creates only the datasets whose records
+     * changed at the source, so only those get a new datestamp; an OAI
+     * re-harvest re-creates every record the source sends.
      */
     @Override
     protected void postPersist(Dataset theDataset, CommandContext ctxt) {

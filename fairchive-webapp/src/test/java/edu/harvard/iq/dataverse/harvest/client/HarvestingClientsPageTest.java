@@ -1,5 +1,8 @@
 package edu.harvard.iq.dataverse.harvest.client;
 
+import edu.harvard.iq.dataverse.api.imports.ImportException;
+import edu.harvard.iq.dataverse.persistence.user.GuestUser;
+import edu.harvard.iq.dataverse.DataverseSession;
 import edu.harvard.iq.dataverse.arquillian.facesmock.FacesContextMocker;
 import edu.harvard.iq.dataverse.harvest.client.HarvestingClientsPage.PageMode;
 import edu.harvard.iq.dataverse.harvest.client.oai.OaiHandler;
@@ -24,6 +27,8 @@ import javax.faces.component.UIInput;
 import javax.faces.context.FacesContext;
 import javax.faces.context.Flash;
 import javax.faces.model.SelectItem;
+import java.util.concurrent.Future;
+import java.util.concurrent.CompletableFuture;
 import java.util.Locale;
 
 import static java.util.Arrays.asList;
@@ -33,6 +38,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.entry;
 import static org.mockito.AdditionalAnswers.returnsFirstArg;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.ArgumentMatchers.isNull;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
@@ -829,7 +835,221 @@ public class HarvestingClientsPageTest {
         assertThat(displayed).isFalse();
     }
 
+    @Test
+    public void runHarvest__harvestInProgress() {
+        // given
+        mockEnglishFacesContext();
+        HarvestingClient harvestingClient = mockHarvestingClientState(true);
+
+        // when
+        page.runHarvest(harvestingClient);
+
+        // then
+        verifyNoInteractions(page.harvesterService);
+    }
+
+    @Test
+    public void runHarvest__notHarvesting() {
+        // given
+        mockEnglishFacesContextWithFlash();
+        HarvestingClient harvestingClient = mockHarvestingClientState(false);
+        page.session = mock(DataverseSession.class);
+        when(page.session.getUser()).thenReturn(GuestUser.get());
+
+        // when
+        page.runHarvest(harvestingClient);
+
+        // then
+        verify(page.harvesterService).doAsyncHarvest(any(), any());
+    }
+
+    @Test
+    public void startDryRun__newClient() throws Exception {
+        // given
+        page.initNewDataciteClient(null);
+        page.getDataciteConfigForm().setQuery("publicationYear:2023");
+        page.dataciteDOIHarvester = mock(DataciteDOIHarvester.class);
+
+        // when
+        page.startDryRun();
+
+        // then
+        verify(page.dataciteDOIHarvester).dryRunInBackground(any(DataciteHarvesterConfig.class), isNull());
+        assertThat(page.isDryRunInProgress()).isFalse();
+    }
+
+    @Test
+    public void startDryRun__editedClient() throws Exception {
+        // given
+        HarvestingClient harvestingClient = givenDataciteClient();
+        harvestingClient.setId(5L);
+        page.editClient(harvestingClient);
+        page.dataciteDOIHarvester = mock(DataciteDOIHarvester.class);
+        when(page.dataciteDOIHarvester.dryRunInBackground(any(DataciteHarvesterConfig.class), eq(5L)))
+                .thenReturn(new CompletableFuture<>());
+
+        // when
+        page.startDryRun();
+
+        // then
+        assertThat(page.isDryRunInProgress()).isTrue();
+    }
+
+    @Test
+    public void startDryRun__invalidConfig() {
+        // given
+        page.initNewDataciteClient(null);
+        page.dataciteDOIHarvester = mock(DataciteDOIHarvester.class);
+
+        // when
+        page.startDryRun();
+
+        // then
+        assertThat(page.getDryRunError()).isEqualTo("Missing DOI's or query parameters");
+        verifyNoInteractions(page.dataciteDOIHarvester);
+    }
+
+    @Test
+    public void checkDryRun__ended() throws Exception {
+        // given
+        DataciteDryRunResult result = new DataciteDryRunResult();
+        mockDryRun(CompletableFuture.completedFuture(result));
+        page.startDryRun();
+
+        // when
+        page.checkDryRun();
+
+        // then
+        assertThat(page.getDryRunResult()).isSameAs(result);
+        assertThat(page.isDryRunInProgress()).isFalse();
+    }
+
+    @Test
+    public void checkDryRun__failed() throws Exception {
+        // given
+        CompletableFuture<DataciteDryRunResult> failed = new CompletableFuture<>();
+        failed.completeExceptionally(new ImportException("The query matches 3 records, the limit is 2"));
+        mockDryRun(failed);
+        page.startDryRun();
+
+        // when
+        page.checkDryRun();
+
+        // then
+        assertThat(page.getDryRunError()).isEqualTo("The query matches 3 records, the limit is 2");
+        assertThat(page.getDryRunResult()).isNull();
+    }
+
+    @Test
+    public void checkDryRun__running() throws Exception {
+        // given
+        mockDryRun(new CompletableFuture<>());
+        page.startDryRun();
+
+        // when
+        page.checkDryRun();
+
+        // then
+        assertThat(page.isDryRunInProgress()).isTrue();
+        assertThat(page.getDryRunResult()).isNull();
+    }
+
+    @Test
+    public void getDryRunRemovedDoisShown__limited() throws Exception {
+        // given
+        givenDryRunRemoving(25);
+
+        // when & then
+        assertThat(page.getDryRunRemovedDoisShown()).hasSize(20).startsWith("10.5072/removed-0");
+    }
+
+    @Test
+    public void getDryRunRemovedDoisShown__noResult() {
+        // when & then
+        assertThat(page.getDryRunRemovedDoisShown()).isEmpty();
+    }
+
+    @Test
+    public void getDryRunRemovedNotShown() throws Exception {
+        // given
+        givenDryRunRemoving(25);
+
+        // when & then
+        assertThat(page.getDryRunRemovedNotShown()).isEqualTo(5);
+    }
+
+    @Test
+    public void displayDryRunRemovedNotShown__allShown() throws Exception {
+        // given
+        givenDryRunRemoving(20);
+
+        // when & then
+        assertThat(page.displayDryRunRemovedNotShown()).isFalse();
+    }
+
+    @Test
+    public void displayDryRunRemovedNotShown__someNotShown() throws Exception {
+        // given
+        givenDryRunRemoving(21);
+
+        // when & then
+        assertThat(page.displayDryRunRemovedNotShown()).isTrue();
+    }
+
+    @Test
+    public void displayDryRunRemovedDois__nothingRemoved() throws Exception {
+        // given
+        givenDryRunRemoving(0);
+
+        // when & then
+        assertThat(page.displayDryRunRemovedDois()).isFalse();
+    }
+
+    @Test
+    public void displayDryRunRemovedDois__someRemoved() throws Exception {
+        // given
+        givenDryRunRemoving(1);
+
+        // when & then
+        assertThat(page.displayDryRunRemovedDois()).isTrue();
+    }
+
+    @Test
+    public void displayDryRunRemovedDois__noResult() {
+        // when & then
+        assertThat(page.displayDryRunRemovedDois()).isFalse();
+    }
+
     // -------------------- PRIVATE --------------------
+
+    private void mockDryRun(Future<DataciteDryRunResult> dryRun) throws Exception {
+        page.initNewDataciteClient(null);
+        page.getDataciteConfigForm().setQuery("publicationYear:2023");
+        page.dataciteDOIHarvester = mock(DataciteDOIHarvester.class);
+        when(page.dataciteDOIHarvester.dryRunInBackground(any(DataciteHarvesterConfig.class), isNull()))
+                .thenReturn(dryRun);
+    }
+
+    private void givenDryRunRemoving(int removed) throws Exception {
+        DataciteDryRunResult result = new DataciteDryRunResult();
+        for (int i = 0; i < removed; i++) {
+            result.addRemovedDoi("10.5072/removed-" + i);
+        }
+        mockDryRun(CompletableFuture.completedFuture(result));
+        page.startDryRun();
+        page.checkDryRun();
+    }
+
+    private HarvestingClient mockHarvestingClientState(boolean harvestingNow) {
+        HarvestingClient current = givenDataciteClient();
+        current.setHarvestingNow(harvestingNow);
+        page.harvestingClientService = mock(HarvestingClientDao.class);
+        page.harvesterService = mock(HarvesterServiceBean.class);
+        when(page.harvestingClientService.find(5L)).thenReturn(current);
+        HarvestingClient shown = givenDataciteClient();
+        shown.setId(5L);
+        return shown;
+    }
 
     private void mockMetadataFormats() throws Exception {
         when(oaiHandler.listMetadataFormats())

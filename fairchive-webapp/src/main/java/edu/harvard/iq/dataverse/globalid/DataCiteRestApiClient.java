@@ -1,13 +1,14 @@
 package edu.harvard.iq.dataverse.globalid;
 
 import static edu.harvard.iq.dataverse.settings.SettingsServiceBean.Key.DoiDataCiteRestApiUrl;
-import static org.apache.http.impl.client.HttpClients.createDefault;
 import static org.slf4j.LoggerFactory.getLogger;
 
 import static java.nio.charset.StandardCharsets.UTF_8;
 
 import java.io.IOException;
 import java.io.InputStream;
+import java.io.InterruptedIOException;
+import java.net.SocketException;
 import java.net.URI;
 import java.net.URISyntaxException;
 import java.util.Map;
@@ -20,14 +21,17 @@ import javax.inject.Inject;
 import org.apache.http.HttpEntity;
 import org.apache.http.HttpResponse;
 import org.apache.http.NameValuePair;
+import org.apache.http.NoHttpResponseException;
 import org.apache.http.StatusLine;
 import org.apache.http.client.ClientProtocolException;
 import org.apache.http.client.HttpResponseException;
+import org.apache.http.client.config.RequestConfig;
 import org.apache.http.client.methods.CloseableHttpResponse;
 import org.apache.http.client.methods.HttpGet;
 import org.apache.http.client.utils.URIBuilder;
 import org.apache.http.client.utils.URLEncodedUtils;
 import org.apache.http.impl.client.CloseableHttpClient;
+import org.apache.http.impl.client.HttpClients;
 import org.apache.http.util.EntityUtils;
 import org.slf4j.Logger;
 
@@ -55,9 +59,27 @@ public class DataCiteRestApiClient {
 	static final String PAGE_CURSOR_PARAM = "page[cursor]";
 	static final String PAGE_SIZE_PARAM = "page[size]";
 
+	private static final int TOO_MANY_REQUESTS = 429;
+
+	/**
+	 * Waits before the retries of a request that failed transiently: three
+	 * retries, the last one past DataCite's five-minute rate-limit window.
+	 */
+	private static final long[] RETRY_DELAYS_MILLIS = {10_000L, 60_000L, 240_000L};
+
+	private static final long[] NO_RETRIES = {};
+
+	private static final int CONNECT_TIMEOUT_MILLIS = 30_000;
+
+	/**
+	 * A search page of 1000 full records takes DataCite about ten seconds.
+	 */
+	private static final int SOCKET_TIMEOUT_MILLIS = 120_000;
+
 	private SettingsServiceBean settings;
 	private final ObjectMapper mapper = new ObjectMapper();
 	private final ObjectMapper pageMapper = new ObjectMapper();
+	private long[] retryDelaysMillis = RETRY_DELAYS_MILLIS;
 
 	// -------------------- CONSTRUCTORS --------------------
 
@@ -83,12 +105,16 @@ public class DataCiteRestApiClient {
 
 	/**
 	 * Makes an GET request to DataCite api which obtains information about provided
-	 * doi.
+	 * doi. A failed request is not retried: the caller gives up on the DOI at
+	 * once, even when DataCite is down or rate-limits it.
 	 * 
 	 * @param doiAuthority  - authority part of the doi
 	 * @param doiIdentifier - identifier part of the doi
 	 * @return response from DataCite parsed into an object
-	 * @throws IOException in case of in communication with DataCite
+	 * @throws IOException in case of in communication with DataCite &ndash; an
+	 *         {@link HttpResponseException} with status 404 when DataCite
+	 *         has no findable record of the DOI
+	 * @see #findDoiWithRetries(String, String)
 	 * @see https://support.datacite.org/docs/api-get-doi - documentation of invoked
 	 *      api endpoint
 	 * @see https://api.test.datacite.org/dois/10.5438/0012 - example response
@@ -96,17 +122,22 @@ public class DataCiteRestApiClient {
 	public DataCiteFindDoiResponse findDoi(final String doiAuthority, 
 			final String doiIdentifier) throws IOException {
 
-		final URI uri = createUri(doiAuthority, doiIdentifier);
+		return findDoi(doiAuthority, doiIdentifier, NO_RETRIES);
+	}
 
-		try (final CloseableHttpClient client = createDefault();
-				final CloseableHttpResponse response = client.execute(new HttpGet(uri))) {
-			return handleResponse(response);
+	/**
+	 * Like {@link #findDoi(String, String)}, but retries a rate limit, server
+	 * error or timeout after each of the {@link #RETRY_DELAYS_MILLIS delays}
+	 * &ndash; minutes in all, so only for a caller that would rather wait
+	 * than lose the DOI, such as a harvest.
+	 *
+	 * @throws IOException as {@link #findDoi(String, String)}, once the
+	 *         retries are used up or the failure is not transient
+	 */
+	public DataCiteFindDoiResponse findDoiWithRetries(final String doiAuthority,
+			final String doiIdentifier) throws IOException {
 
-		} catch (final HttpResponseException e) {
-			logger.warn("Non 200 response code on find doi - url: {}, statusCode: {}, reason: {}", uri.toString(),
-					e.getStatusCode(), e.getReasonPhrase());
-			throw e;
-		}
+		return findDoi(doiAuthority, doiIdentifier, this.retryDelaysMillis);
 	}
 
 	/**
@@ -125,7 +156,8 @@ public class DataCiteRestApiClient {
 	 *        {@link #MAX_PAGE_SIZE}
 	 * @return the page; its list of records is empty past the last match
 	 * @throws IOException in case of a communication error, or when DataCite
-	 *         answers with a status other than 200 &ndash; the exception then
+	 *         answers with a status other than 200, after retrying a rate
+	 *         limit, server error or timeout &ndash; the exception then
 	 *         carries DataCite's error message (for example a query syntax
 	 *         error)
 	 * @see <a href="https://support.datacite.org/reference/get_dois">GET
@@ -136,10 +168,7 @@ public class DataCiteRestApiClient {
 
 		final URI uri = createSearchUri(queryParams, cursor, pageSize);
 
-		try (final CloseableHttpClient client = createDefault();
-				final CloseableHttpResponse response = client.execute(new HttpGet(uri))) {
-			return handleSearchResponse(uri, response);
-		}
+		return getWithRetries(uri, this::handleSearchResponse, this.retryDelaysMillis);
 	}
 
 	/**
@@ -155,6 +184,79 @@ public class DataCiteRestApiClient {
 						.filter(param -> PAGE_CURSOR_PARAM.equals(param.getName()))
 						.map(NameValuePair::getValue)
 						.findFirst());
+	}
+
+	// -------------------- PRIVATE --------------------
+
+	private DataCiteFindDoiResponse findDoi(final String doiAuthority, final String doiIdentifier,
+			final long[] retryDelaysMillis) throws IOException {
+
+		final URI uri = createUri(doiAuthority, doiIdentifier);
+
+		try {
+			return getWithRetries(uri, (requestUri, response) -> handleResponse(response), retryDelaysMillis);
+		} catch (final HttpResponseException e) {
+			logger.warn("Non 200 response code on find doi - url: {}, statusCode: {}, reason: {}", uri.toString(),
+					e.getStatusCode(), e.getReasonPhrase());
+			throw e;
+		}
+	}
+
+	/**
+	 * Sends a GET request and reads its response, retrying a transient
+	 * failure &ndash; status 429 (DataCite's rate limit) or 5xx, or a
+	 * communication error such as a timeout &ndash; after each of the given
+	 * delays in turn; with none, it is not retried. Any other failure, and
+	 * the last transient one, is thrown.
+	 */
+	private static <T> T getWithRetries(final URI uri, final ResponseReader<T> reader,
+			final long[] retryDelaysMillis) throws IOException {
+
+		int attempt = 0;
+		while (true) {
+			try (final CloseableHttpClient client = createClient();
+					final CloseableHttpResponse response = client.execute(new HttpGet(uri))) {
+				return reader.read(uri, response);
+			} catch (final IOException e) {
+				if (attempt >= retryDelaysMillis.length || !isTransient(e)) {
+					throw e;
+				}
+				logger.warn("DataCite request failed, retrying in {} ms - url: {}, error: {}",
+						retryDelaysMillis[attempt], uri, e.getMessage());
+				sleep(retryDelaysMillis[attempt++]);
+			}
+		}
+	}
+
+	private static boolean isTransient(final IOException e) {
+
+		if (e instanceof HttpResponseException) {
+			final int status = ((HttpResponseException) e).getStatusCode();
+			return status == TOO_MANY_REQUESTS || status >= 500;
+		}
+		// timeouts (InterruptedIOException), refused or reset connections
+		return e instanceof InterruptedIOException || e instanceof SocketException
+				|| e instanceof NoHttpResponseException;
+	}
+
+	private static void sleep(final long millis) throws InterruptedIOException {
+
+		try {
+			Thread.sleep(millis);
+		} catch (final InterruptedException e) {
+			Thread.currentThread().interrupt();
+			throw new InterruptedIOException("Interrupted while waiting to retry a DataCite request");
+		}
+	}
+
+	private static CloseableHttpClient createClient() {
+
+		return HttpClients.custom()
+				.setDefaultRequestConfig(RequestConfig.custom()
+						.setConnectTimeout(CONNECT_TIMEOUT_MILLIS)
+						.setSocketTimeout(SOCKET_TIMEOUT_MILLIS)
+						.build())
+				.build();
 	}
 
 	private URI createSearchUri(final Map<String, String> queryParams,
@@ -220,4 +322,20 @@ public class DataCiteRestApiClient {
 		}
 	}
 
+	// -------------------- SETTERS --------------------
+
+	/**
+	 * Replaces the {@link #RETRY_DELAYS_MILLIS delays before retries}; for
+	 * tests, which cannot wait minutes.
+	 */
+	void setRetryDelaysMillis(final long... retryDelaysMillis) {
+		this.retryDelaysMillis = retryDelaysMillis;
+	}
+
+	// -------------------- INNER CLASSES --------------------
+
+	@FunctionalInterface
+	private interface ResponseReader<T> {
+		T read(URI uri, HttpResponse response) throws IOException;
+	}
 }
