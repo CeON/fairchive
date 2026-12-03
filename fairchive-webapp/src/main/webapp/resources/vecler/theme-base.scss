@@ -2266,6 +2266,10 @@ $navbar-height: 102px;
 				background: $icon-color;
 				color: #fff;
 			}
+            
+            > form.navbar-highlighted-link a .caret {
+                            color: #fff;
+            }
 		}
 
 		> form {
@@ -5550,6 +5554,10 @@ body.font-size-percent-200 {
 				color: $contrast-background-color;
 				background: $contrast-foreground-color;
 			}
+            
+            > form.navbar-highlighted-link a .caret {
+                            color: $contrast-background-color;
+            }
 		}
 
 		.navbar-toggle {

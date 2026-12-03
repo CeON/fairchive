@@ -20,6 +20,7 @@ import static edu.harvard.iq.dataverse.settings.SettingsServiceBean.Key.LoginInf
 import static edu.harvard.iq.dataverse.settings.SettingsServiceBean.Key.MinutesUntilPasswordResetTokenExpires;
 import static edu.harvard.iq.dataverse.settings.SettingsServiceBean.Key.OAuth2CallbackUrl;
 import static edu.harvard.iq.dataverse.settings.SettingsServiceBean.Key.OcrCommand;
+import static edu.harvard.iq.dataverse.settings.SettingsServiceBean.Key.OnRequestCollectionsDefaultParentAlias;
 import static edu.harvard.iq.dataverse.settings.SettingsServiceBean.Key.PrivacyPolicy;
 import static edu.harvard.iq.dataverse.settings.SettingsServiceBean.Key.ReadonlyMode;
 import static edu.harvard.iq.dataverse.settings.SettingsServiceBean.Key.RserveConfigured;
@@ -158,6 +159,14 @@ public class SystemConfig {
 
     public boolean isReadonlyMode() {
         return isTrueForKey(ReadonlyMode);
+    }
+    
+    public boolean onRequestCollectionsEnabled() {
+    	return isNotBlank(getOnRequestCollectionsDefaultParentAlias());
+    }
+    
+    public String getOnRequestCollectionsDefaultParentAlias() {
+    	return this.settings.getValueForKey(OnRequestCollectionsDefaultParentAlias);
     }
 
     public boolean isUnconfirmedMailRestrictionModeEnabled() {
@@ -363,6 +372,9 @@ public class SystemConfig {
         return this.settings.getValueForKey(key);
     }
     
+    public String getValueForKey(final Key key, final String defaultValue) {
+    	return this.settings.getValueForKey(key, defaultValue);
+    }
     public boolean isTrueForKey(final Key key) {
         return this.settings.isTrueForKey(key);
     }

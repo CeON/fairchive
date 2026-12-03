@@ -189,17 +189,50 @@
                 <div class="main-menu-container">
                     <nav class="main-menu">
                         <ul class="nav navbar-nav">
-                            <li jsf:rendered="#{dataverseHeaderFragment.shouldShowAddDatasetButton()}">
+                            <li jsf:rendered="#{dataverseHeaderFragment.displayAddDatasetButton()}">
                                 <h:form styleClass="navbar-form navbar-left navbar-form-link navbar-highlighted-link">
-                                    <p:commandLink update="create-dataset-dialog"
-                                                   oncomplete="primeFacesShowModal('createDatasetDialog', this)"
-                                                   rendered="#{!dataverseHeaderFragment.shouldShowLoginRedirect()}">
-                                        <h:outputText value="#{bundle['add.dataset.button']}"/>
-                                    </p:commandLink>
-                                    <p:commandLink oncomplete="primeFacesShowModal('loginRedirectDialog', this)"
-                                                   rendered="#{dataverseHeaderFragment.shouldShowLoginRedirect()}">
-                                        <h:outputText value="#{bundle['add.dataset.button']}"/>
-                                    </p:commandLink>
+                                    <p:commandLink rendered="#{not dataverseHeaderFragment.displayLoginRedirect()}"
+                                                   value="#{bundle['add.dataset.button']}"
+                                                   update="create-dataset-dialog"
+                                                   oncomplete="primeFacesShowModal('createDatasetDialog', this)"/>
+                                    <p:commandLink rendered="#{dataverseHeaderFragment.displayLoginRedirect()}"
+                                                   value="#{bundle['add.dataset.button']}"
+                                                   oncomplete="primeFacesShowModal('loginRedirectDialog', this)"/>
+                                </h:form>
+                            </li>
+                            <li jsf:rendered="#{dataverseHeaderFragment.displayAddDatasetAddCollectionDropDown()}"
+>
+                                <h:form styleClass="navbar-form navbar-left navbar-form-link navbar-highlighted-link">
+		                                <a id="addDataverseDataset" 
+		                                        class="btn btn-default btn-access dropdown-toggle"
+		                                        data-toggle="dropdown"
+		                                        aria-haspopup="true" 
+		                                        aria-controls="addDataverseDatasetMenu" 
+		                                        aria-expanded="false">
+		                                    #{bundle['add']} <span class="caret"/>
+		                                </a>
+		                                <ul id="addDataverseDatasetMenu"
+		                                    class="dropdown-menu pull-right text-left"
+	                                        role="menu" 
+	                                        aria-labelledby="addDataverseDataset">
+		                                  <li>
+		                                        <p:commandLink rendered="#{not dataverseHeaderFragment.displayLoginRedirect()}"
+		                                                       value="#{bundle['add.dataset.button.dropDown']}"
+		                                                       update="create-dataset-dialog"
+		                                                       oncomplete="primeFacesShowModal('createDatasetDialog', this)"/>
+		                                        <p:commandLink rendered="#{dataverseHeaderFragment.displayLoginRedirect()}"
+		                                                       value="#{bundle['add.dataset.button.dropDown']}"
+		                                                       oncomplete="primeFacesShowModal('loginRedirectDialog', this)"/>
+		                                    </li>
+		                                    <li>
+		                                        <p:commandLink rendered="#{not dataverseHeaderFragment.displayLoginRedirect()}"
+                                                               value="#{bundle['add.dataverse.button.dropDown']}"
+                                                               oncomplete="primeFacesShowModal('createCollectionOnDemandDialog', this)"/>
+		                                        <p:commandLink rendered="#{dataverseHeaderFragment.displayLoginRedirect()}"
+		                                                       value="#{bundle['add.dataverse.button.dropDown']}"
+		                                                       oncomplete="primeFacesShowModal('loginRedirectDialog', this)"/>
+		                                    </li>
+		                                </ul>
                                 </h:form>
                             </li>
                             <li class="dropdown">
@@ -606,10 +639,36 @@
     </div>
     
     <ui:include src="createDatasetDialog.xhtml"/>
+    
+    <p:dialog id="createCollectionOnDemandDialog" 
+              header="#{bundle['add']} - #{bundle['add.dataverse.button.dropDown']}" 
+              widgetVar="createCollectionOnDemandDialog" 
+              modal="true"
+              dynamic="true"
+              cached="false">
+        <div class="form-horizontal">
+            <h:form id="form">
+                <p>
+                    <h:outputText value="#{dataverseHeaderFragment.createCollectionOnDemandDialog.description}" 
+                                              escape="false" />
+                </p>
+                <div class="row button-block">
+                    <p:commandButton id="save" 
+                                     value="#{bundle.yes}"
+                                     action="#{dataverseHeaderFragment.createCollectionOnDemandDialog.create()}"/>
+                    <p:commandButton id="cancel" 
+                                     type="button"
+                                     value="#{bundle.cancel}"
+                                     onclick="PF('createCollectionOnDemandDialog').hide()"/>
+                </div>
+            </h:form>
+        </div>
+    </p:dialog> 
 
     <p:dialog id="loginRedirectDialog" 
               header="#{bundle['add.dataset.dialog.login.redirect.header']}" 
-              widgetVar="loginRedirectDialog" modal="true">
+              widgetVar="loginRedirectDialog" 
+              modal="true">
         <div class="form-horizontal">
             <h:form id="login-redirect-dialog">
                 <p>
