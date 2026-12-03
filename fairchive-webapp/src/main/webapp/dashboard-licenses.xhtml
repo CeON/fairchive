@@ -153,6 +153,67 @@
                             </div>
                         </div>
 
+                        <!--SPDX full name-->
+                        <div class="form-group">
+                            <p:outputLabel for="spdxFullNameLicenseEdit"
+                                           styleClass="col-sm-3 control-label" indicateRequired="false" >
+                                #{bundle['dashboard.license.licenseSPDXFullName']}
+                            </p:outputLabel>
+                            <div class="col-sm-9">
+                                <p:inputText id="spdxFullNameLicenseEdit" value="#{LicenseListingPage.licenseForEdit.spdxFullName}"
+                                             required="false"
+                                             styleClass="form-control" />
+                            </div>
+                        </div>
+
+                        <!--SPDX identifier-->
+                        <div class="form-group">
+                            <p:outputLabel for="spdxIdentifierLicenseEdit"
+                                           styleClass="col-sm-3 control-label" indicateRequired="false" >
+                                #{bundle['dashboard.license.licenseSPDXIdentifier']}
+                            </p:outputLabel>
+                            <div class="col-sm-9">
+                                <p:inputText id="spdxIdentifierLicenseEdit" value="#{LicenseListingPage.licenseForEdit.spdxIdentifier}"
+                                             required="false"
+                                             styleClass="form-control" 
+                                             validator="#{LicenseListingPage.validateSpdxIdentifier}" />
+                                <p:message id="spdxIdentifierLicenseEdit-errors" for="spdxIdentifierLicenseEdit" display="text"
+                                           styleClass="bg-danger text-danger" />
+                            </div>
+                        </div>
+
+                        <!--SPDX url-->
+                        <div class="form-group">
+                            <p:outputLabel for="spdxUrlLicenseEdit"
+                                           styleClass="col-sm-3 control-label" indicateRequired="false" >
+                                #{bundle['dashboard.license.licenseSPDXUrl']}
+                            </p:outputLabel>
+                            <div class="col-sm-9">
+                                <p:inputText id="spdxUrlLicenseEdit" value="#{LicenseListingPage.licenseForEdit.spdxUrl}"
+                                             required="false"
+                                             styleClass="form-control" 
+                                             validator="#{LicenseListingPage.validateLicenseUrl}" />
+                                <p:message id="spdxUrlLicenseEdit-errors" for="spdxUrlLicenseEdit" display="text"
+                                           styleClass="bg-danger text-danger" />
+                            </div>
+                        </div>
+
+                        <!--SPDX other web page-->
+                        <div class="form-group">
+                            <p:outputLabel for="spdxOtherWebPageLicenseEdit"
+                                           styleClass="col-sm-3 control-label" indicateRequired="false" >
+                                #{bundle['dashboard.license.licenseSPDXOtherWebPage']}
+                            </p:outputLabel>
+                            <div class="col-sm-9">
+                                <p:inputText id="spdxOtherWebPageLicenseEdit" value="#{LicenseListingPage.licenseForEdit.spdxOtherWebPage}"
+                                             required="false"
+                                             styleClass="form-control" 
+                                             validator="#{LicenseListingPage.validateLicenseUrl}" />
+                                <p:message id="spdxOtherWebPageLicenseEdit-errors" for="spdxOtherWebPageLicenseEdit" display="text"
+                                           styleClass="bg-danger text-danger" />
+                            </div>
+                        </div>
+
                         <!--licese badge-->
                         <div class="form-group">
                             <p:outputLabel for="licenseEditFileUpload" styleClass="col-sm-3 control-label" indicateRequired="false"
@@ -291,6 +352,67 @@
                                              validator="#{LicenseListingPage.validateLicenseUrl}" />
 
                                 <p:message id="urlLicenseNew-errors" for="urlLicenseNew" display="text"
+                                           styleClass="bg-danger text-danger" />
+                            </div>
+                        </div>
+
+                        <!--SPDX full name-->
+                        <div class="form-group">
+                            <p:outputLabel for="spdxFullNameLicenseNew"
+                                           styleClass="col-sm-3 control-label" indicateRequired="false" >
+                                #{bundle['dashboard.license.licenseSPDXFullName']}
+                            </p:outputLabel>
+                            <div class="col-sm-9">
+                                <p:inputText id="spdxFullNameLicenseNew" value="#{LicenseListingPage.freshLicense.spdxFullName}"
+                                             required="false"
+                                             styleClass="form-control" />
+                            </div>
+                        </div>
+
+                        <!--SPDX identifier-->
+                        <div class="form-group">
+                            <p:outputLabel for="spdxIdentifierLicenseNew"
+                                           styleClass="col-sm-3 control-label" indicateRequired="false" >
+                                #{bundle['dashboard.license.licenseSPDXIdentifier']}
+                            </p:outputLabel>
+                            <div class="col-sm-9">
+                                <p:inputText id="spdxIdentifierLicenseNew" value="#{LicenseListingPage.freshLicense.spdxIdentifier}"
+                                             required="false"
+                                             styleClass="form-control"
+                                             validator="#{LicenseListingPage.validateSpdxIdentifier}" />
+                                <p:message id="spdxIdentifierLicenseNew-errors" for="spdxIdentifierLicenseNew" display="text"
+                                           styleClass="bg-danger text-danger" />
+                            </div>
+                        </div>
+
+                        <!--SPDX url-->
+                        <div class="form-group">
+                            <p:outputLabel for="spdxUrlLicenseNew"
+                                           styleClass="col-sm-3 control-label" indicateRequired="false" >
+                                #{bundle['dashboard.license.licenseSPDXUrl']}
+                            </p:outputLabel>
+                            <div class="col-sm-9">
+                                <p:inputText id="spdxUrlLicenseNew" value="#{LicenseListingPage.freshLicense.spdxUrl}"
+                                             required="false"
+                                             styleClass="form-control"
+                                             validator="#{LicenseListingPage.validateLicenseUrl}" />
+                                <p:message id="spdxUrlLicenseNew-errors" for="spdxUrlLicenseNew" display="text"
+                                           styleClass="bg-danger text-danger" />
+                            </div>
+                        </div>
+
+                        <!--SPDX other web page-->
+                        <div class="form-group">
+                            <p:outputLabel for="spdxOtherWebPageLicenseNew"
+                                           styleClass="col-sm-3 control-label" indicateRequired="false" >
+                                #{bundle['dashboard.license.licenseSPDXOtherWebPage']}
+                            </p:outputLabel>
+                            <div class="col-sm-9">
+                                <p:inputText id="spdxOtherWebPageLicenseNew" value="#{LicenseListingPage.freshLicense.spdxOtherWebPage}"
+                                             required="false"
+                                             styleClass="form-control"
+                                             validator="#{LicenseListingPage.validateLicenseUrl}" />
+                                <p:message id="spdxOtherWebPageLicenseNew-errors" for="spdxOtherWebPageLicenseNew" display="text"
                                            styleClass="bg-danger text-danger" />
                             </div>
                         </div>

@@ -19,14 +19,23 @@ public class LicenseDto {
 
     private List<LocaleTextDto> localizedNames;
 
-    // -------------------- CONSTRUCTORS --------------------
+    private String spdxFullName;
+
+	private String spdxIdentifier;
+
+    private String spdxUrl;
+
+    private String spdxOtherWebPage;
+
+// -------------------- CONSTRUCTORS --------------------
 
     public LicenseDto() {
         localizedNames = new ArrayList<>();
     }
 
     public LicenseDto(Long id, String name, String url, LicenseIconDto icon, boolean active,
-                      Long position, List<LocaleTextDto> localizedNames) {
+                      Long position, List<LocaleTextDto> localizedNames, String spdxFullName,
+                      String spdxIdentifier, String spdxUrl, String spdxOtherWebPage) {
         this.id = id;
         this.name = name;
         this.url = url;
@@ -34,6 +43,10 @@ public class LicenseDto {
         this.active = active;
         this.position = position;
         this.localizedNames = localizedNames;
+        this.spdxFullName = spdxFullName;
+        this.spdxIdentifier = spdxIdentifier;
+        this.spdxUrl = spdxUrl;
+        this.spdxOtherWebPage = spdxOtherWebPage;
     }
 
     // -------------------- GETTERS --------------------
@@ -65,6 +78,22 @@ public class LicenseDto {
     public List<LocaleTextDto> getLocalizedNames() {
         return localizedNames;
     }
+    
+    public String getSpdxFullName() {
+        return spdxFullName;
+    }
+
+    public String getSpdxIdentifier() {
+        return spdxIdentifier;
+    }
+
+    public String getSpdxUrl() {
+        return spdxUrl;
+    }
+
+    public String getSpdxOtherWebPage() {
+        return spdxOtherWebPage;
+    }
 
     // -------------------- SETTERS --------------------
 
@@ -95,4 +124,21 @@ public class LicenseDto {
     public void setLocalizedNames(List<LocaleTextDto> localizedNames) {
         this.localizedNames = localizedNames;
     }
+    
+    public void setSpdxFullName(String spdxFullName) {
+        this.spdxFullName = spdxFullName;
+    }
+
+    public void setSpdxIdentifier(String spdxIdentifier) {
+        this.spdxIdentifier = spdxIdentifier;
+    }
+
+    public void setSpdxUrl(String spdxUrl) {
+        this.spdxUrl = spdxUrl;
+    }
+
+    public void setSpdxOtherWebPage(String spdxOtherWebPage) {
+        this.spdxOtherWebPage = spdxOtherWebPage;
+    }
+
 }

@@ -29,6 +29,11 @@ public class LicenseMapperTest {
         Assertions.assertEquals(new Long(1L), licenseDto.getPosition());
         Assertions.assertEquals("testLicense", licenseDto.getName());
         Assertions.assertEquals("www.test.com", licenseDto.getUrl());
+        
+        Assertions.assertEquals("SPDX full name", licenseDto.getSpdxFullName());
+        Assertions.assertEquals("SPDX-TEST2-ID", licenseDto.getSpdxIdentifier());
+        Assertions.assertEquals("http://some-spdx-url.org", licenseDto.getSpdxUrl());
+        Assertions.assertEquals("http://some-spdx-url.org/details", licenseDto.getSpdxOtherWebPage());
 
         Assertions.assertEquals(Locale.ENGLISH, licenseDto.getLocalizedNames().get(0).getLocale());
         Assertions.assertEquals("English license", licenseDto.getLocalizedNames().get(0).getText());
@@ -68,6 +73,11 @@ public class LicenseMapperTest {
         Assertions.assertEquals("English license", license.getLocalizedNames().get(0).getText());
         Assertions.assertEquals(new Locale("pl"), license.getLocalizedNames().get(1).getLocale());
         Assertions.assertEquals("Polish license", license.getLocalizedNames().get(1).getText());
+        Assertions.assertEquals("SPDX name", license.getSpdxFullName());
+        Assertions.assertEquals("SPDX-TEST-ID", license.getSpdxIdentifier());
+        Assertions.assertEquals("http://some-url.org", license.getSpdxUrl());
+        Assertions.assertEquals("http://some-url.org/details", license.getSpdxOtherWebPage());
+        
     }
 
     // -------------------- PRIVATE --------------------
@@ -82,6 +92,11 @@ public class LicenseMapperTest {
         createLocaleTexts().forEach(license::addLocalizedName);
         license.setIcon(createLicenseIcon(license));
 
+        license.setSpdxFullName("SPDX full name");
+        license.setSpdxIdentifier("SPDX-TEST2-ID");
+        license.setSpdxUrl("http://some-spdx-url.org");
+        license.setSpdxOtherWebPage("http://some-spdx-url.org/details");
+
         return license;
     }
 
@@ -93,6 +108,10 @@ public class LicenseMapperTest {
         licenseDto.setActive(false);
         licenseDto.setLocalizedNames(createLocaleTextsDto());
         licenseDto.setIcon(new LicenseIconDto());
+        licenseDto.setSpdxFullName("SPDX name");
+        licenseDto.setSpdxIdentifier("SPDX-TEST-ID");
+        licenseDto.setSpdxUrl("http://some-url.org");
+        licenseDto.setSpdxOtherWebPage("http://some-url.org/details");
 
         return licenseDto;
     }

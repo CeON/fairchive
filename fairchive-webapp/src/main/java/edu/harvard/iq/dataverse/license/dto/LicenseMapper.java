@@ -30,7 +30,11 @@ public class LicenseMapper {
                               mapToDto(license.getIcon()),
                               license.isActive(),
                               license.getPosition(),
-                              localeTextDtos);
+                              localeTextDtos,
+                              license.getSpdxFullName(),
+                              license.getSpdxIdentifier(),
+                              license.getSpdxUrl(),
+                              license.getSpdxOtherWebPage());
     }
 
     public List<LicenseDto> mapToDtos(List<License> licenses) {
@@ -57,6 +61,11 @@ public class LicenseMapper {
         license.setActive(licenseDto.isActive());
         license.setUrl(licenseDto.getUrl());
         license.setName(licenseDto.getName());
+        license.setSpdxFullName(StringUtils.trimToEmpty(licenseDto.getSpdxFullName()));
+        license.setSpdxIdentifier(StringUtils.trimToEmpty(licenseDto.getSpdxIdentifier()));
+        license.setSpdxUrl(StringUtils.trimToEmpty(licenseDto.getSpdxUrl()));
+        license.setSpdxOtherWebPage(StringUtils.trimToEmpty(licenseDto.getSpdxOtherWebPage()));
+        
         license.setIcon(licenseDto.getIcon().getContent() == null ? null : editLicenseIcon(licenseDto, license, license.getIcon()));
 
         license.removeLocalizedNames(licenseDto.getLocalizedNames().stream()
@@ -75,6 +84,10 @@ public class LicenseMapper {
         license.setActive(licenseDto.isActive());
         license.setUrl(licenseDto.getUrl());
         license.setName(licenseDto.getName());
+        license.setSpdxFullName(StringUtils.trimToEmpty(licenseDto.getSpdxFullName()));
+        license.setSpdxIdentifier(StringUtils.trimToEmpty(licenseDto.getSpdxIdentifier()));
+        license.setSpdxUrl(StringUtils.trimToEmpty(licenseDto.getSpdxUrl()));
+        license.setSpdxOtherWebPage(StringUtils.trimToEmpty(licenseDto.getSpdxOtherWebPage()));
         license.setIcon(licenseDto.getIcon().getContent() == null ? null : mapToLicenseIcon(licenseDto, license));
 
         licenseDto.getLocalizedNames().forEach(localeTextDto -> license.addLocalizedName(

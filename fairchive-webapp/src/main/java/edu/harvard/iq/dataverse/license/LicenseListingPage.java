@@ -32,7 +32,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 import java.util.Set;
-
+import java.util.regex.Pattern;
 
 /**
  * Page that is responsible for showing all valid and invalid licenses while also giving ability to disable/enable
@@ -43,7 +43,9 @@ import java.util.Set;
 @Named("LicenseListingPage")
 public class LicenseListingPage implements Serializable {
 
-    private DataverseSession session;
+	private static final Pattern ALLOWED_SPDX_IDENTIFIER_CHARS = Pattern.compile("^[a-zA-Z0-9.+-]+$");
+	
+	private DataverseSession session;
     private SettingsWrapper settingsWrapper;
     private PermissionsWrapper permissionsWrapper;
     private LicenseRepository licenseRepository;
@@ -181,7 +183,16 @@ public class LicenseListingPage implements Serializable {
         String valueStr = (String)rawValue;
 
         if (!URLValidator.isURLValid(valueStr)) {
-            String message = BundleUtil.getStringFromBundle("dashboard.license.invalidURL", BundleUtil.getStringFromBundle("dashboard.license.licenseURL"));
+            String message = BundleUtil.getStringFromBundle("dashboard.license.invalidURL", BundleUtil.getStringFromBundle("dashboard.license." + toValidate.getId()));
+            throw new ValidatorException(new FacesMessage(FacesMessage.SEVERITY_ERROR, "", message));
+        }
+    }
+
+    public void validateSpdxIdentifier(FacesContext context, UIComponent toValidate, Object rawValue) throws ValidatorException {
+        String valueStr = (String)rawValue;
+
+        if (!ALLOWED_SPDX_IDENTIFIER_CHARS.matcher(valueStr).matches()) {
+            String message = BundleUtil.getStringFromBundle("dashboard.license.invalidSpdxIdentifier");
             throw new ValidatorException(new FacesMessage(FacesMessage.SEVERITY_ERROR, "", message));
         }
     }
@@ -238,7 +249,12 @@ public class LicenseListingPage implements Serializable {
         licenseDto.setUrl(StringUtils.EMPTY);
         licenseDto.setName(StringUtils.EMPTY);
         licenseDto.setActive(false);
+        licenseDto.setSpdxFullName(StringUtils.EMPTY);
+        licenseDto.setSpdxIdentifier(StringUtils.EMPTY);
+        licenseDto.setSpdxUrl(StringUtils.EMPTY);
+        licenseDto.setSpdxOtherWebPage(StringUtils.EMPTY);
 
+        
         return licenseDto;
     }
 
