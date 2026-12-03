@@ -18,15 +18,15 @@ public class LicenseDto {
     private Long position;
 
     private List<LocaleTextDto> localizedNames;
-    
+
     private String spdxFullName;
-    
+
 	private String spdxIdentifier;
 
     private String spdxUrl;
 
-    private String spdxOtherWebPage
-    ;
+    private String spdxOtherWebPage;
+
 // -------------------- CONSTRUCTORS --------------------
 
     public LicenseDto() {
