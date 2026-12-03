@@ -72,7 +72,7 @@ public class License implements Serializable, JpaEntity<Long> {
 
     //-------------------- GETTERS --------------------
 
-	/**
+    /**
      * Returns database id of license
      */
     public Long getId() {
@@ -129,30 +129,30 @@ public class License implements Serializable, JpaEntity<Long> {
      * Returns full name for System Package Data Exchange. 
      */
     public String getSpdxFullName() {
-		return spdxFullName;
-	}
+        return spdxFullName;
+    }
 
     /**
      * Returns identifier for System Package Data Exchange. 
      */
-	public String getSpdxIdentifier() {
-		return spdxIdentifier;
-	}
+    public String getSpdxIdentifier() {
+        return spdxIdentifier;
+    }
 
     /**
      * Returns URL for System Package Data Exchange. 
      */
 
-	public String getSpdxUrl() {
-		return spdxUrl;
-	}
+    public String getSpdxUrl() {
+        return spdxUrl;
+    }
 
     /**
      * Returns other web page URL for System Package Data Exchange. 
      */
     public String getSpdxOtherWebPage() {
-		return spdxOtherWebPage;
-	}
+        return spdxOtherWebPage;
+    }
 
     //-------------------- LOGIC --------------------
 
@@ -233,21 +233,20 @@ public class License implements Serializable, JpaEntity<Long> {
         this.localizedNames = localizedNames;
     }
 
-	public void setSpdxFullName(String spdxFullName) {
-		this.spdxFullName = spdxFullName;
-	}
-	
-	public void setSpdxIdentifier(String spdxIdentifier) {
-		this.spdxIdentifier = spdxIdentifier;
-	}
+    public void setSpdxFullName(String spdxFullName) {
+        this.spdxFullName = spdxFullName;
+    }
 
-	public void setSpdxUrl(String spdxUrl) {
-		this.spdxUrl = spdxUrl;
-	}
-	
-	public void setSpdxOtherWebPage(String spdxOtherWebPage) {
-		this.spdxOtherWebPage = spdxOtherWebPage;
-	}
+    public void setSpdxIdentifier(String spdxIdentifier) {
+        this.spdxIdentifier = spdxIdentifier;
+    }
 
-	
+    public void setSpdxUrl(String spdxUrl) {
+        this.spdxUrl = spdxUrl;
+    }
+
+    public void setSpdxOtherWebPage(String spdxOtherWebPage) {
+        this.spdxOtherWebPage = spdxOtherWebPage;
+    }
+
 }

@@ -81,22 +81,22 @@ public class LicenseDto {
     }
     
     public String getSpdxFullName() {
-		return spdxFullName;
-	}
+        return spdxFullName;
+    }
 
-	public String getSpdxIdentifier() {
-		return spdxIdentifier;
-	}
+    public String getSpdxIdentifier() {
+        return spdxIdentifier;
+    }
 
-	public String getSpdxUrl() {
-		return spdxUrl;
-	}
+    public String getSpdxUrl() {
+        return spdxUrl;
+    }
 
-	public String getSpdxOtherWebPage() {
-		return spdxOtherWebPage;
-	}
+    public String getSpdxOtherWebPage() {
+        return spdxOtherWebPage;
+    }
 
-	// -------------------- SETTERS --------------------
+    // -------------------- SETTERS --------------------
 
     public void setActive(boolean active) {
         this.active = active;
@@ -126,20 +126,20 @@ public class LicenseDto {
         this.localizedNames = localizedNames;
     }
     
-	public void setSpdxFullName(String spdxFullName) {
-		this.spdxFullName = spdxFullName;
-	}
+    public void setSpdxFullName(String spdxFullName) {
+        this.spdxFullName = spdxFullName;
+    }
 
-	public void setSpdxIdentifier(String spdxIdentifier) {
-		this.spdxIdentifier = spdxIdentifier;
-	}
+    public void setSpdxIdentifier(String spdxIdentifier) {
+        this.spdxIdentifier = spdxIdentifier;
+    }
 
-	public void setSpdxUrl(String spdxUrl) {
-		this.spdxUrl = spdxUrl;
-	}
+    public void setSpdxUrl(String spdxUrl) {
+        this.spdxUrl = spdxUrl;
+    }
 
-	public void setSpdxOtherWebPage(String spdxOtherWebPage) {
-		this.spdxOtherWebPage = spdxOtherWebPage;
-	}
+    public void setSpdxOtherWebPage(String spdxOtherWebPage) {
+        this.spdxOtherWebPage = spdxOtherWebPage;
+    }
 
 }
