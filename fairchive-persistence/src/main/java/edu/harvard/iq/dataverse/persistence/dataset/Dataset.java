@@ -621,6 +621,24 @@ public class Dataset extends DvObjectContainer {
         this.harvestIdentifier = harvestIdentifier;
     }
 
+    @Temporal(TemporalType.TIMESTAMP)
+    private Date harvestSourceUpdateTime;
+
+    /**
+     * When the source last changed the harvested record, as the source
+     * reported it at harvest time. A re-harvest replaces the dataset only
+     * when the source reports a different time. Null for a dataset that is
+     * not harvested, whose harvester does not record the time, or that was
+     * harvested before the time was recorded.
+     */
+    public Date getHarvestSourceUpdateTime() {
+        return harvestSourceUpdateTime;
+    }
+
+    public void setHarvestSourceUpdateTime(Date harvestSourceUpdateTime) {
+        this.harvestSourceUpdateTime = harvestSourceUpdateTime;
+    }
+
     public String getRemoteArchiveURL() {
         if (!isHarvested()) {
             return null;

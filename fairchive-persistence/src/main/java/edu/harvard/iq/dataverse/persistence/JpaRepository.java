@@ -120,6 +120,14 @@ public abstract class JpaRepository<ID, T extends JpaEntity<ID>> implements JpaO
         delete(entity);
     }
 
+    /**
+     * Writes the pending changes of the transaction to the database, so that
+     * a change the database rejects fails here rather than at the commit.
+     */
+    public void flush() {
+        this.em.flush();
+    }
+
     protected static <T> Optional<T> getSingleResult(final TypedQuery<T> query) {
         try {
             return Optional.of(query.getSingleResult());

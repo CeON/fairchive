@@ -26,6 +26,24 @@ public class DatasetRepositoryIT extends PersistenceArquillianDeployment {
     //-------------------- TESTS --------------------
 
     @Test
+    public void findHarvestedDatasetStates() {
+        // when
+        List<HarvestedDatasetState> states = datasetRepository.findHarvestedDatasetStates(12L);
+
+        // then
+        assertThat(states).extracting(HarvestedDatasetState::getDatasetId).containsExactly(71L);
+    }
+
+    @Test
+    public void findHarvestedDatasetStates__clientWithoutDatasets() {
+        // when
+        List<HarvestedDatasetState> states = datasetRepository.findHarvestedDatasetStates(999L);
+
+        // then
+        assertThat(states).isEmpty();
+    }
+
+    @Test
     public void findByOwnerId() {
         // when
         List<Dataset> datasets = datasetRepository.findByOwnerId(19L);

@@ -129,7 +129,7 @@ public class DataciteHarvesterConfigTest {
 
         // then
         assertThat(config.getQueryParams()).isEmpty();
-        assertThat(config.getMaxRecords()).isEqualTo(1000);
+        assertThat(config.getMaxRecords()).isEqualTo(100000);
     }
 
     @Test

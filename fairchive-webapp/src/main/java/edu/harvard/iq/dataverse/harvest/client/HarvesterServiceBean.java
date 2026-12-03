@@ -10,6 +10,7 @@ import java.text.SimpleDateFormat;
 import java.util.Date;
 import java.util.HashMap;
 import java.util.Map;
+import java.util.Objects;
 import java.util.logging.FileHandler;
 import java.util.logging.Logger;
 import java.util.logging.SimpleFormatter;
@@ -102,45 +103,53 @@ public class HarvesterServiceBean {
         hdLogger.addHandler(fileHandler);
 
         try {
-            if (client.isHarvestingNow()) {
+            if (this.harvestingClientService.startHarvest(harvestingClientId, new Date())) {
+                harvest(request, client, hdLogger);
+            } else {
                 hdLogger.log(SEVERE, "Cannot begin harvesting, Dataverse " + 
                 		harvestingDataverse.getName() + " is currently being harvested.");
-
-            } else {
-                this.harvestingClientService.resetHarvestInProgress(harvestingClientId);
-                this.harvestingClientService.setHarvestInProgress(harvestingClientId, new Date());
-
-                final HarvesterResult result = resolveHarvester(client).harvest(request, client, hdLogger);
-
-                this.harvestingClientService.setHarvestSuccess(harvestingClientId,
-                		new Date(), result.getNumHarvested(), result.getNumFailed(), 
-                		result.getNumDeleted());
-                hdLogger.log(INFO, "COMPLETED HARVEST, client=" + client.getName()
-                        + ", type=" + client.getHarvestType());
-                hdLogger.log(INFO, "Datasets created/updated: " + result.getNumHarvested() + 
-                		", datasets deleted: " + result.getNumDeleted() + 
-                		", datasets failed: " + result.getNumFailed());
             }
-        } catch (Throwable e) {
-            hdLogger.log(SEVERE, "Exception processing harvest, client=" + client.getName()
-                    + ", type=" + client.getHarvestType() + ' ' + e.getClass().getName(), e);
-            //logException(e, hdLogger);
-            hdLogger.log(INFO, "HARVEST NOT COMPLETED DUE TO UNEXPECTED ERROR.");
-            // TODO:
-            // even though this harvesting run failed, we may have had successfully
-            // processed some number of datasets, by the time the exception was thrown.
-            // We should record that number too. And the number of the datasets that
-            // had failed, that we may have counted.  -- L.A. 4.4
-            this.harvestingClientService.setHarvestFailure(harvestingClientId, new Date());
-
         } finally {
-            this.harvestingClientService.resetHarvestInProgress(harvestingClientId);
             fileHandler.close();
             hdLogger.removeHandler(fileHandler);
         }
     }
 
     // -------------------- PRIVATE --------------------
+
+    /**
+     * Runs a harvest the client was marked for, records its result, and
+     * clears the mark; only the run that set the mark may clear it.
+     */
+    private void harvest(final DataverseRequest request, final HarvestingClient client,
+            final Logger hdLogger) {
+        final Long harvestingClientId = client.getId();
+        try {
+            final HarvesterResult result = resolveHarvester(client).harvest(request, client, hdLogger);
+
+            this.harvestingClientService.setHarvestSuccess(harvestingClientId, new Date(), result);
+            hdLogger.log(INFO, "COMPLETED HARVEST, client=" + client.getName()
+                    + ", type=" + client.getHarvestType());
+            hdLogger.log(INFO, "Datasets created: " + result.getNumHarvested() + 
+            		", datasets updated: " + result.getNumUpdated() + 
+            		", datasets unchanged: " + result.getNumUnchanged() + 
+            		", datasets deleted: " + result.getNumDeleted() + 
+            		", datasets failed: " + result.getNumFailed());
+        } catch (Throwable e) {
+            hdLogger.log(SEVERE, "Exception processing harvest, client=" + client.getName()
+                    + ", type=" + client.getHarvestType() + ' ' + e.getClass().getName(), e);
+            hdLogger.log(INFO, "HARVEST NOT COMPLETED DUE TO UNEXPECTED ERROR.");
+            // TODO:
+            // even though this harvesting run failed, we may have had successfully
+            // processed some number of datasets, by the time the exception was thrown.
+            // We should record that number too. And the number of the datasets that
+            // had failed, that we may have counted.  -- L.A. 4.4
+            this.harvestingClientService.setHarvestFailure(harvestingClientId, new Date(),
+                    Objects.toString(e.getMessage(), e.getClass().getName()));
+        } finally {
+            this.harvestingClientService.resetHarvestInProgress(harvestingClientId);
+        }
+    }
 
     private Harvester resolveHarvester(final HarvestingClient client) {
         final Harvester harvester = this.harvesterMap.get(client.getHarvestType());
