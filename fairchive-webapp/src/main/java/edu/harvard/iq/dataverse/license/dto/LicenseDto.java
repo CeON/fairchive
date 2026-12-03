@@ -47,7 +47,6 @@ public class LicenseDto {
         this.spdxIdentifier = spdxIdentifier;
         this.spdxUrl = spdxUrl;
         this.spdxOtherWebPage = spdxOtherWebPage;
-        
     }
 
     // -------------------- GETTERS --------------------
