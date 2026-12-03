@@ -61,10 +61,10 @@ public class LicenseMapper {
         license.setActive(licenseDto.isActive());
         license.setUrl(licenseDto.getUrl());
         license.setName(licenseDto.getName());
-        license.setSpdxFullName(licenseDto.getSpdxFullName() != null ? licenseDto.getSpdxFullName().trim() : StringUtils.EMPTY);
-        license.setSpdxIdentifier(licenseDto.getSpdxIdentifier() != null ? licenseDto.getSpdxIdentifier().trim() : StringUtils.EMPTY);
-        license.setSpdxUrl(licenseDto.getSpdxUrl() != null ? licenseDto.getSpdxUrl().trim() : StringUtils.EMPTY);
-        license.setSpdxOtherWebPage(licenseDto.getSpdxOtherWebPage() != null ? licenseDto.getSpdxOtherWebPage().trim() : StringUtils.EMPTY);
+        license.setSpdxFullName(StringUtils.trimToEmpty(licenseDto.getSpdxFullName()));
+        license.setSpdxIdentifier(StringUtils.trimToEmpty(licenseDto.getSpdxIdentifier()));
+        license.setSpdxUrl(StringUtils.trimToEmpty(licenseDto.getSpdxUrl()));
+        license.setSpdxOtherWebPage(StringUtils.trimToEmpty(licenseDto.getSpdxOtherWebPage()));
         
         license.setIcon(licenseDto.getIcon().getContent() == null ? null : editLicenseIcon(licenseDto, license, license.getIcon()));
 
@@ -84,10 +84,10 @@ public class LicenseMapper {
         license.setActive(licenseDto.isActive());
         license.setUrl(licenseDto.getUrl());
         license.setName(licenseDto.getName());
-        license.setSpdxFullName(licenseDto.getSpdxFullName() != null ? licenseDto.getSpdxFullName().trim() : StringUtils.EMPTY);
-        license.setSpdxIdentifier(licenseDto.getSpdxIdentifier() != null ? licenseDto.getSpdxIdentifier().trim() : StringUtils.EMPTY);
-        license.setSpdxUrl(licenseDto.getSpdxUrl() != null ? licenseDto.getSpdxUrl().trim() : StringUtils.EMPTY);
-        license.setSpdxOtherWebPage(licenseDto.getSpdxOtherWebPage() != null ? licenseDto.getSpdxOtherWebPage().trim() : StringUtils.EMPTY);
+        license.setSpdxFullName(StringUtils.trimToEmpty(licenseDto.getSpdxFullName()));
+        license.setSpdxIdentifier(StringUtils.trimToEmpty(licenseDto.getSpdxIdentifier()));
+        license.setSpdxUrl(StringUtils.trimToEmpty(licenseDto.getSpdxUrl()));
+        license.setSpdxOtherWebPage(StringUtils.trimToEmpty(licenseDto.getSpdxOtherWebPage()));
         license.setIcon(licenseDto.getIcon().getContent() == null ? null : mapToLicenseIcon(licenseDto, license));
 
         licenseDto.getLocalizedNames().forEach(localeTextDto -> license.addLocalizedName(

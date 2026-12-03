@@ -1,7 +1,7 @@
-ALTER TABLE license ADD COLUMN spdx_full_name varchar(255);
-ALTER TABLE license ADD COLUMN spdx_identifier varchar(255);
-ALTER TABLE license ADD COLUMN spdx_url varchar(255);
-ALTER TABLE license ADD COLUMN spdx_other_web_page varchar(255);
+ALTER TABLE license ADD COLUMN spdx_full_name text;
+ALTER TABLE license ADD COLUMN spdx_identifier text;
+ALTER TABLE license ADD COLUMN spdx_url text;
+ALTER TABLE license ADD COLUMN spdx_other_web_page text;
 
 UPDATE license SET
     spdx_full_name='Creative Commons Zero v1.0 Universal',
