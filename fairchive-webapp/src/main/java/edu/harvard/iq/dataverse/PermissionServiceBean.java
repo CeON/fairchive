@@ -198,6 +198,19 @@ public class PermissionServiceBean {
         }
         return usersHasPermissionOn;
     }
+    
+    public Set<AuthenticatedUser> getUsersWithAnyPermissionOn(
+    		final Permission permission1, final Permission permission2, 
+            final DvObject dvObject) {
+        final Set<AuthenticatedUser> result = new HashSet<>();
+        for (final RoleAssignment assignment : this.roleService.rolesAssignments(dvObject)) {
+            if (assignment.hasAny(permission1, permission2)) {
+                final RoleAssignee assignee = this.roleAssigneeService.getRoleAssignee(assignment.getAssigneeIdentifier());
+                result.addAll(this.roleAssigneeService.getExplicitUsers(assignee));
+            }
+        }
+        return result;
+    }
 
     public Map<String, AuthenticatedUser> getDistinctUsersWithPermissionOn(Permission permission, 
             DvObject dvObject) {

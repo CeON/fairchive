@@ -32,7 +32,6 @@ public class UserNotificationMapper {
 
     // -------------------- CONSTRUCTORS --------------------
 
-    @Deprecated
     public UserNotificationMapper() {
         this.notificationParametersUtil = new NotificationParametersUtil();
     }

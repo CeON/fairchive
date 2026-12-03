@@ -30,7 +30,10 @@ public class LazyUserNotificationsDataModel extends LazyDataModel<UserNotificati
 
     // -------------------- CONSTRUCTORS --------------------
 
-    public LazyUserNotificationsDataModel(AuthenticatedUser authenticatedUser, UserNotificationRepository userNotificationRepository, UserNotificationMapper userNotificationMapper, boolean markViewedAsRead) {
+    public LazyUserNotificationsDataModel(final AuthenticatedUser authenticatedUser, 
+    		final UserNotificationRepository userNotificationRepository, 
+    		final UserNotificationMapper userNotificationMapper, 
+    		final boolean markViewedAsRead) {
         this.userNotificationRepository = userNotificationRepository;
         this.authenticatedUser = authenticatedUser;
         this.userNotificationMapper = userNotificationMapper;
@@ -40,37 +43,41 @@ public class LazyUserNotificationsDataModel extends LazyDataModel<UserNotificati
     // -------------------- LOGIC --------------------
 
     @Override
-    public UserNotificationDTO getRowData(String rowId) {
-        return notifications.get(rowId);
+    public UserNotificationDTO getRowData(final String rowId) {
+        return this.notifications.get(rowId);
     }
 
     @Override
-    public Object getRowKey(UserNotificationDTO notification) {
+    public Object getRowKey(final UserNotificationDTO notification) {
         return notification.getId().toString();
     }
 
     @Override
-    public List<UserNotificationDTO> load(int first, int pageSize, String sortField, SortOrder sortOrder, Map<String, FilterMeta> filterMeta) {
-        String filterValue = getGlobalFilterValue(filterMeta);
+    public List<UserNotificationDTO> load(final int first, final int pageSize, 
+    		final String sortField, final SortOrder sortOrder, 
+    		final Map<String, FilterMeta> filterMeta) {
+    	
+        final String filterValue = getGlobalFilterValue(filterMeta);
 
-        notifications = new HashMap<>();
-        List<UserNotificationDTO> notificationDTOList = new ArrayList<>();
+        this.notifications = new HashMap<>();
+        final List<UserNotificationDTO> notificationDTOList = new ArrayList<>();
 
-        UserNotificationQueryResult result = userNotificationRepository.query(UserNotificationQuery.newQuery()
-                .withUserId(authenticatedUser.getId())
+        final UserNotificationQueryResult result = this.userNotificationRepository
+        		.query(UserNotificationQuery.newQuery()
+                .withUserId(this.authenticatedUser.getId())
                 .withSearchLabel(filterValue)
                 .withOffset(first)
                 .withResultLimit(pageSize)
                 .withAscending(sortOrder == SortOrder.ASCENDING));
 
-        for (UserNotification notification : result.getResult()) {
-            UserNotificationDTO dto = userNotificationMapper.toDTO(notification);
-            notifications.put(notification.getId().toString(), dto);
+        for (final UserNotification notification : result.getResult()) {
+            final UserNotificationDTO dto = this.userNotificationMapper.toDTO(notification);
+            this.notifications.put(notification.getId().toString(), dto);
             notificationDTOList.add(dto);
 
-            if (!notification.isReadNotification() && markViewedAsRead) {
+            if (!notification.isReadNotification() && this.markViewedAsRead) {
                 notification.setReadNotification(true);
-                userNotificationRepository.save(notification);
+                this.userNotificationRepository.save(notification);
             }
         }
 
@@ -81,8 +88,12 @@ public class LazyUserNotificationsDataModel extends LazyDataModel<UserNotificati
 
     // -------------------- PRIVATE --------------------
 
-    private String getGlobalFilterValue(Map<String, FilterMeta> filterMeta) {
-        FilterMeta globalFilter = filterMeta.getOrDefault(PrimefacesUtil.GLOBAL_FILTER_KEY, null);
-        return Objects.toString(globalFilter != null && globalFilter.getFilterValue() != null ? globalFilter.getFilterValue() : StringUtils.EMPTY);
+    private String getGlobalFilterValue(final Map<String, FilterMeta> filterMeta) {
+        final FilterMeta globalFilter = filterMeta
+        		.getOrDefault(PrimefacesUtil.GLOBAL_FILTER_KEY, null);
+        return Objects.toString(
+        		globalFilter != null && globalFilter.getFilterValue() != null 
+        			? globalFilter.getFilterValue() 
+        			: StringUtils.EMPTY);
     }
 }

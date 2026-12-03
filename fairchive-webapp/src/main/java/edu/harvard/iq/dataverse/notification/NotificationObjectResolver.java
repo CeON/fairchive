@@ -1,20 +1,5 @@
 package edu.harvard.iq.dataverse.notification;
 
-import edu.harvard.iq.dataverse.persistence.datafile.DataFile;
-import edu.harvard.iq.dataverse.persistence.datafile.DataFileRepository;
-import edu.harvard.iq.dataverse.persistence.datafile.FileMetadataRepository;
-import edu.harvard.iq.dataverse.persistence.dataset.Dataset;
-import edu.harvard.iq.dataverse.persistence.dataset.DatasetRepository;
-import edu.harvard.iq.dataverse.persistence.dataset.DatasetVersionRepository;
-import edu.harvard.iq.dataverse.persistence.dataverse.Dataverse;
-import edu.harvard.iq.dataverse.persistence.dataverse.DataverseRepository;
-import edu.harvard.iq.dataverse.persistence.user.NotificationType;
-import edu.harvard.iq.dataverse.persistence.user.UserNotification;
-
-import javax.ejb.Stateless;
-import javax.inject.Inject;
-import java.util.Optional;
-
 import static edu.harvard.iq.dataverse.persistence.user.NotificationType.ASSIGNROLE;
 import static edu.harvard.iq.dataverse.persistence.user.NotificationType.CHECKSUMFAIL;
 import static edu.harvard.iq.dataverse.persistence.user.NotificationType.CHECKSUMIMPORT;
@@ -31,8 +16,28 @@ import static edu.harvard.iq.dataverse.persistence.user.NotificationType.REJECTF
 import static edu.harvard.iq.dataverse.persistence.user.NotificationType.REJECTFILEACCESSINFO;
 import static edu.harvard.iq.dataverse.persistence.user.NotificationType.REQUESTFILEACCESS;
 import static edu.harvard.iq.dataverse.persistence.user.NotificationType.RETURNEDDS;
+import static edu.harvard.iq.dataverse.persistence.user.NotificationType.RETURNEDDV;
 import static edu.harvard.iq.dataverse.persistence.user.NotificationType.REVOKEROLE;
 import static edu.harvard.iq.dataverse.persistence.user.NotificationType.SUBMITTEDDS;
+import static edu.harvard.iq.dataverse.persistence.user.NotificationType.SUBMITTEDDV;
+
+import java.util.Optional;
+
+import javax.ejb.Stateless;
+import javax.inject.Inject;
+
+import edu.harvard.iq.dataverse.persistence.datafile.DataFile;
+import edu.harvard.iq.dataverse.persistence.datafile.DataFileRepository;
+import edu.harvard.iq.dataverse.persistence.datafile.FileMetadataRepository;
+import edu.harvard.iq.dataverse.persistence.dataset.Dataset;
+import edu.harvard.iq.dataverse.persistence.dataset.DatasetRepository;
+import edu.harvard.iq.dataverse.persistence.dataset.DatasetVersionRepository;
+import edu.harvard.iq.dataverse.persistence.dataverse.Dataverse;
+import edu.harvard.iq.dataverse.persistence.dataverse.DataverseRepository;
+import edu.harvard.iq.dataverse.persistence.dataverse.DataverseVersion;
+import edu.harvard.iq.dataverse.persistence.dataverse.DataverseVersionRepository;
+import edu.harvard.iq.dataverse.persistence.user.NotificationType;
+import edu.harvard.iq.dataverse.persistence.user.UserNotification;
 
 /**
  * Lookup of the notification object based on the type of notification
@@ -41,34 +46,37 @@ import static edu.harvard.iq.dataverse.persistence.user.NotificationType.SUBMITT
 @Stateless
 public class NotificationObjectResolver {
 
-    @Inject
     private DataverseRepository dataverseRepository;
-    @Inject
     private DatasetRepository datasetRepository;
-    @Inject
     private DataFileRepository dataFileRepository;
-    @Inject
     private DatasetVersionRepository datasetVersionRepository;
-    @Inject
+    private DataverseVersionRepository dataverseVersionRepository;
     private FileMetadataRepository fileMetadataRepository;
 
     // -------------------- CONSTRUCTORS --------------------
 
-    @Deprecated /* JEE requirement*/
-    public NotificationObjectResolver() {
-    }
+    public NotificationObjectResolver() {}
 
-    public NotificationObjectResolver(DataverseRepository dataverseRepository, DatasetRepository datasetRepository, DataFileRepository dataFileRepository, DatasetVersionRepository datasetVersionRepository, FileMetadataRepository fileMetadataRepository) {
+    @Inject
+    public NotificationObjectResolver(
+    		final DataverseRepository dataverseRepository, 
+    		final DatasetRepository datasetRepository, 
+    		final DataFileRepository dataFileRepository, 
+    		final DatasetVersionRepository datasetVersionRepository, 
+    		final DataverseVersionRepository dataverseVersionRepository,
+    		final FileMetadataRepository fileMetadataRepository) {
+    	
         this.dataverseRepository = dataverseRepository;
         this.datasetRepository = datasetRepository;
         this.dataFileRepository = dataFileRepository;
         this.datasetVersionRepository = datasetVersionRepository;
+        this.dataverseVersionRepository = dataverseVersionRepository;
         this.fileMetadataRepository = fileMetadataRepository;
     }
 
     // -------------------- LOGIC --------------------
 
-    public void resolve(NotificationObjectVisitor visitor) {
+    public void resolve(final NotificationObjectVisitor visitor) {
         UserNotification userNotification = visitor.getNotification();
 
         Long objectId = userNotification.getObjectId();
@@ -100,6 +108,12 @@ public class NotificationObjectResolver {
             case CREATEDV:
                 dataverseRepository.findById(objectId).ifPresent(visitor::handleDataverse);
                 break;
+            case SUBMITTEDDV:
+            case RETURNEDDV:
+            	this.dataverseVersionRepository.findById(objectId)
+            		.map(DataverseVersion::getDataverse)
+            		.ifPresent(visitor::handleDataverse);
+            	break;
 
             case REQUESTFILEACCESS:
                 dataFileRepository.findById(objectId)
@@ -124,6 +138,7 @@ public class NotificationObjectResolver {
                 datasetVersionRepository.findById(objectId).ifPresent(visitor::handleDatasetVersion);
                 break;
 
+            
             case MAPLAYERDELETEFAILED:
                 fileMetadataRepository.findById(objectId).ifPresent(visitor::handleFileMetadata);
                 break;

@@ -8,8 +8,8 @@ import static java.time.Instant.now;
 
 import java.sql.Timestamp;
 import java.util.HashMap;
-import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 import edu.harvard.iq.dataverse.engine.command.AbstractCommand;
 import edu.harvard.iq.dataverse.engine.command.CommandContext;
@@ -71,18 +71,23 @@ public class ReturnDataverseToAuthorCommand extends AbstractCommand<Dataverse> {
         //    Then get authors.
         //    Then remove reviewers from the autors list
         //    Finally send a notification to the remaining (non-reviewing) authors.
-        final List<AuthenticatedUser> authors = context.permissions().
-        		getUsersWithPermissionOn(Permission.EditDataverse, this.dataverse);
+        final Set<AuthenticatedUser> authors = context.permissions().
+        		getUsersWithAnyPermissionOn(Permission.EditDataverse, 
+        				Permission.PartialEditDataverse,  this.dataverse);
         authors.removeAll(context.permissions().
         		getUsersWithPermissionOn(Permission.PublishDataverse, this.dataverse));
 
+        final Timestamp now = Timestamp.from(now());
+        final Long id = this.dataverse.getLatestVersion().getId();
         final Map<String, String> parameters = new HashMap<>();
         parameters.put(NotificationParameter.MESSAGE.key(), this.comment);
         parameters.put(NotificationParameter.REPLY_TO.key(), this.replyTo);
         parameters.put(NotificationParameter.SEND_COPY.key(), String.valueOf(this.sendCopy));
         parameters.put(NotificationParameter.REQUESTOR_ID.key(), requestor.getId().toString());
-        authors.forEach(a -> context.notifications()
-                .sendNotificationWithEmail(a, Timestamp.from(now()), RETURNEDDV,
-                    this.dataverse.getLatestVersion().getId(), DATAVERSE_VERSION, parameters));
+        
+        for(final AuthenticatedUser author : authors) {
+        	context.notifications().sendNotificationWithEmail(author, now, 
+        			RETURNEDDV, id, DATAVERSE_VERSION,  parameters);
+        }
     }
 }
