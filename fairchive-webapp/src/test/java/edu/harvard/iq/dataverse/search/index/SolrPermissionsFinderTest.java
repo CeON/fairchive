@@ -9,6 +9,7 @@ import edu.harvard.iq.dataverse.persistence.dataset.Dataset;
 import edu.harvard.iq.dataverse.persistence.dataset.DatasetVersion;
 import edu.harvard.iq.dataverse.persistence.dataset.DatasetVersion.VersionState;
 import edu.harvard.iq.dataverse.persistence.dataverse.Dataverse;
+import edu.harvard.iq.dataverse.persistence.dataverse.DataverseVersion;
 import edu.harvard.iq.dataverse.persistence.group.ExplicitGroup;
 import edu.harvard.iq.dataverse.persistence.user.AuthenticatedUser;
 import edu.harvard.iq.dataverse.persistence.user.DataverseRole;
@@ -80,6 +81,7 @@ public class SolrPermissionsFinderTest {
         // given
         Dataverse dataverse = new Dataverse();
         dataverse.setPublicationDate(Timestamp.from(Instant.now()));
+        dataverse.getLatestVersion().setState(DataverseVersion.State.RELEASED);
         Set<RoleAssignment> dataverseRoleAssignments = Sets.newHashSet(
                 new RoleAssignment(roleWithoutViewUnpublishedWithAddDataset, user2, dataverse, null));
 
