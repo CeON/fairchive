@@ -1,6 +1,28 @@
 package edu.harvard.iq.dataverse.notification.dto;
 
+import static edu.harvard.iq.dataverse.notification.NotificationObjectType.DATASET;
+import static edu.harvard.iq.dataverse.notification.NotificationObjectType.DATAVERSE;
+import static edu.harvard.iq.dataverse.persistence.user.NotificationType.ASSIGNROLE;
+import static edu.harvard.iq.dataverse.persistence.user.NotificationType.REVOKEROLE;
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.Mockito.when;
+
+import java.sql.Timestamp;
+import java.time.Instant;
+import java.util.HashMap;
+import java.util.Map;
+import java.util.Optional;
+
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
+import org.mockito.Mock;
+import org.mockito.junit.jupiter.MockitoExtension;
+
 import com.google.common.collect.Sets;
+
 import edu.harvard.iq.dataverse.PermissionServiceBean;
 import edu.harvard.iq.dataverse.notification.NotificationObjectResolver;
 import edu.harvard.iq.dataverse.notification.NotificationObjectType;
@@ -17,32 +39,13 @@ import edu.harvard.iq.dataverse.persistence.dataset.DatasetVersion;
 import edu.harvard.iq.dataverse.persistence.dataset.DatasetVersionRepository;
 import edu.harvard.iq.dataverse.persistence.dataverse.Dataverse;
 import edu.harvard.iq.dataverse.persistence.dataverse.DataverseRepository;
+import edu.harvard.iq.dataverse.persistence.dataverse.DataverseVersionRepository;
 import edu.harvard.iq.dataverse.persistence.user.AuthenticatedUser;
 import edu.harvard.iq.dataverse.persistence.user.AuthenticatedUserRepository;
 import edu.harvard.iq.dataverse.persistence.user.DataverseRole;
 import edu.harvard.iq.dataverse.persistence.user.NotificationType;
 import edu.harvard.iq.dataverse.persistence.user.RoleAssignment;
 import edu.harvard.iq.dataverse.persistence.user.UserNotification;
-import org.junit.jupiter.api.BeforeEach;
-import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.extension.ExtendWith;
-import org.junit.jupiter.params.ParameterizedTest;
-import org.junit.jupiter.params.provider.ValueSource;
-import org.mockito.Mock;
-import org.mockito.junit.jupiter.MockitoExtension;
-
-import java.sql.Timestamp;
-import java.time.Instant;
-import java.util.HashMap;
-import java.util.Map;
-import java.util.Optional;
-
-import static edu.harvard.iq.dataverse.notification.NotificationObjectType.DATASET;
-import static edu.harvard.iq.dataverse.notification.NotificationObjectType.DATAVERSE;
-import static edu.harvard.iq.dataverse.persistence.user.NotificationType.ASSIGNROLE;
-import static edu.harvard.iq.dataverse.persistence.user.NotificationType.REVOKEROLE;
-import static org.assertj.core.api.Assertions.assertThat;
-import static org.mockito.Mockito.when;
 
 @ExtendWith(MockitoExtension.class)
 public class UserNotificationMapperTest {
@@ -61,6 +64,8 @@ public class UserNotificationMapperTest {
     private DatasetRepository datasetRepository;
     @Mock
     private DatasetVersionRepository datasetVersionRepository;
+    @Mock
+    private DataverseVersionRepository dataverseVersionRepository;
     @Mock
     private DataFileRepository dataFileRepository;
     @Mock
@@ -83,8 +88,10 @@ public class UserNotificationMapperTest {
     @BeforeEach
     void beforeEach() {
         notificationMapper = new UserNotificationMapper(permissionService,
-                new NotificationObjectResolver(dataverseRepository, datasetRepository, dataFileRepository, datasetVersionRepository, fileMetadataRepository),
-                authenticatedUserRepository);
+                new NotificationObjectResolver(dataverseRepository, 
+                		datasetRepository, dataFileRepository, 
+                		datasetVersionRepository, dataverseVersionRepository , 
+                		fileMetadataRepository), authenticatedUserRepository);
 
         dataverse = new Dataverse();
         dataverse.setId(DATAVERSE_ID);
