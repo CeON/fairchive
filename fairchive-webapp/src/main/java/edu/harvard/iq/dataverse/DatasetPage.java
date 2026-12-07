@@ -1431,6 +1431,6 @@ public class DatasetPage implements Serializable {
     }
 
     public String getDCTermsAccessRights() {
-    	return LicenseMetaCalculator.getDCTermsAccessRights(workingVersion);
+        return LicenseMetaCalculator.getDCTermsAccessRights(workingVersion);
     }
 }
