@@ -37,6 +37,7 @@ import java.util.logging.Logger;
 
 import static edu.harvard.iq.dataverse.common.NullSafeJsonBuilder.jsonObjectBuilder;
 import static javax.ws.rs.core.Response.Status.BAD_REQUEST;
+import static javax.ws.rs.core.Response.Status.CONFLICT;
 import static javax.ws.rs.core.Response.Status.INTERNAL_SERVER_ERROR;
 import static javax.ws.rs.core.Response.Status.NOT_FOUND;
 import static org.apache.commons.lang3.StringUtils.isNotBlank;
@@ -253,6 +254,10 @@ public class HarvestingClients extends AbstractApiBean {
 
             if (harvestingClient == null) {
                 return error(NOT_FOUND, "No such dataverse: " + clientNickname);
+            }
+            if (harvestingClient.isHarvestingNow()) {
+                return error(CONFLICT, "Harvesting client \"" + clientNickname
+                        + "\" is being harvested already; wait until the harvest finishes.");
             }
 
             DataverseRequest dataverseRequest = createDataverseRequest(superuser);

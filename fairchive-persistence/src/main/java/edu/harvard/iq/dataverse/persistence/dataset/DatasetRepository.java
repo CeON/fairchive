@@ -126,6 +126,21 @@ public class DatasetRepository extends JpaRepository<Long, Dataset> {
                 .executeUpdate();
     }
     
+    /**
+     * The datasets harvested by a client, each reduced to what a re-harvest
+     * compares with the source: id, harvest identifier and the source's
+     * update time.
+     */
+    public List<HarvestedDatasetState> findHarvestedDatasetStates(final Long harvestingClientId) {
+        return this.em.createQuery(
+                "SELECT NEW edu.harvard.iq.dataverse.persistence.dataset.HarvestedDatasetState("
+                        + "d.id, d.harvestIdentifier, d.harvestSourceUpdateTime) "
+                        + "FROM Dataset d WHERE d.harvestedFrom.id = :id",
+                HarvestedDatasetState.class)
+                .setParameter("id", harvestingClientId)
+                .getResultList();
+    }
+
     public Dataset getDatasetByHarvestInfo(final Long dataverseId,
             final String harvestIdentifier) {
         final List<Dataset> list = createQuery(

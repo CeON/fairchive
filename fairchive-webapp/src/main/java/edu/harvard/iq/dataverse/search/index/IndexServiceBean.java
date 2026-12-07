@@ -702,11 +702,21 @@ public class IndexServiceBean {
     // and datafile_s) associated with a harveste dataset. The comments for the
     // method above apply here too.
     public void deleteHarvestedDocuments(Dataset harvestedDataset) {
-        List<String> solrIdsOfDocumentsToDelete = new ArrayList<>();
-        solrIdsOfDocumentsToDelete.add(solrDocIdentifierDataset + harvestedDataset.getId());
+        deleteHarvestedDocuments(harvestedDataset.getId(), harvestedDataset.getFiles().stream()
+                .map(DataFile::getId)
+                .collect(Collectors.toList()));
+    }
 
-        for (DataFile datafile : harvestedDataset.getFiles()) {
-            solrIdsOfDocumentsToDelete.add(solrDocIdentifierFile + datafile.getId());
+    /**
+     * Deletes the Solr documents of a harvested dataset and of its files, by
+     * their ids: for a dataset already removed from the database.
+     */
+    public void deleteHarvestedDocuments(Long harvestedDatasetId, List<Long> harvestedFileIds) {
+        List<String> solrIdsOfDocumentsToDelete = new ArrayList<>();
+        solrIdsOfDocumentsToDelete.add(solrDocIdentifierDataset + harvestedDatasetId);
+
+        for (Long fileId : harvestedFileIds) {
+            solrIdsOfDocumentsToDelete.add(solrDocIdentifierFile + fileId);
         }
 
         logger.fine("attempting to delete the following documents from the index: " + StringUtils.join(solrIdsOfDocumentsToDelete, ","));

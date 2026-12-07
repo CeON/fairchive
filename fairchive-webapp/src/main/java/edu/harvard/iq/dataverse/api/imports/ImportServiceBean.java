@@ -4,6 +4,7 @@ import static java.util.logging.Logger.getLogger;
 import static javax.ejb.TransactionAttributeType.REQUIRES_NEW;
 
 import java.io.StringReader;
+import java.util.Date;
 import java.util.List;
 import java.util.logging.Logger;
 
@@ -81,12 +82,20 @@ public class ImportServiceBean {
     
     // -------------------- LOGIC --------------------
 
+    /**
+     * Imports a harvested dataset, replacing the one the client harvested
+     * earlier under the same global id.
+     *
+     * @param sourceUpdateTime when the source last changed the record, kept
+     *        with the dataset ({@link Dataset#getHarvestSourceUpdateTime()});
+     *        may be null
+     */
     @TransactionAttribute(REQUIRES_NEW)
     public Dataset doImportHarvestedDataset(final DataverseRequest request, 
     		final HarvestingClient client, final String identifier, 
-    		final DatasetDTO datasetDTO) throws ImportException {
+    		final DatasetDTO datasetDTO, final Date sourceUpdateTime) throws ImportException {
     	
-        return importDatasetDTOJson(request, client, identifier, toJson(datasetDTO));
+        return importDatasetDTOJson(request, client, identifier, toJson(datasetDTO), sourceUpdateTime);
     }
 
     @TransactionAttribute(REQUIRES_NEW)
@@ -116,7 +125,7 @@ public class ImportServiceBean {
                 // ImportType.HARVEST vs. ImportType.HARVEST_WITH_FILES
                 logger.fine("importing DDI");
                 DatasetDTO dsDTO = this.importDDIService.doImport(ImportType.HARVEST, xml);
-                return importDatasetDTOJson(request, client, identifier, toJson(dsDTO));
+                return importDatasetDTOJson(request, client, identifier, toJson(dsDTO), null);
             } catch (XMLStreamException | ImportException e) {
                 throw new ImportException("Failed to process DDI XML record: " + 
                 		e.getClass() + " (" + e.getMessage() + ")");
@@ -132,11 +141,11 @@ public class ImportServiceBean {
         	  }
         } else if (importType == HarvestImporterType.DATACITE) {
             final DatasetDTO dsDTO = this.dataCiteReader.read(new StringReader(xml));
-            return importDatasetDTOJson(request, client, identifier, toJson(dsDTO));
+            return importDatasetDTOJson(request, client, identifier, toJson(dsDTO), null);
         } else if (importType == HarvestImporterType.DATAVERSE_JSON) {
             // This is Dataverse metadata already formatted in JSON.
             // Simply read it into a string, and pass to the final import further down:
-            return importDatasetDTOJson(request, client, identifier, xml);
+            return importDatasetDTOJson(request, client, identifier, xml, null);
         } else {
             throw new ImportException("Unsupported import type: " + importType);
         }
@@ -177,7 +186,7 @@ public class ImportServiceBean {
 
     private Dataset importDatasetDTOJson(final DataverseRequest request, 
     		final HarvestingClient client, final String identifier, 
-    		final String json) throws ImportException {
+    		final String json, final Date sourceUpdateTime) throws ImportException {
     	
         try {
             Dataset ds = harvestedJsonParser.parseDataset(json);
@@ -200,6 +209,7 @@ public class ImportServiceBean {
 
             ds.setHarvestedFrom(client);
             ds.setHarvestIdentifier(identifier);
+            ds.setHarvestSourceUpdateTime(sourceUpdateTime);
 
             return createHarvestedDataset(request, ds, owner);
         } catch (JsonParseException | ImportException ex) {

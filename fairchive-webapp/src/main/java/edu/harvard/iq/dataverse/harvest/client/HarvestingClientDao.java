@@ -1,5 +1,7 @@
 package edu.harvard.iq.dataverse.harvest.client;
 
+import static javax.persistence.LockModeType.PESSIMISTIC_WRITE;
+
 import edu.harvard.iq.dataverse.persistence.harvest.ClientHarvestRun;
 import edu.harvard.iq.dataverse.persistence.harvest.HarvestingClient;
 
@@ -10,7 +12,6 @@ import javax.persistence.EntityManager;
 import javax.persistence.NoResultException;
 import javax.persistence.NonUniqueResultException;
 import javax.persistence.PersistenceContext;
-import java.util.ArrayList;
 import java.util.Date;
 import java.util.List;
 import java.util.logging.Logger;
@@ -28,6 +29,11 @@ public class HarvestingClientDao implements java.io.Serializable {
     private EntityManager em;
 
     private static final Logger logger = Logger.getLogger("edu.harvard.iq.dataverse.harvest.client.HarvestingClinetServiceBean");
+
+    /**
+     * Why a run ended by {@link #resetAllHarvestsInProgress(Date)} failed.
+     */
+    static final String INTERRUPTED_RUN_MESSAGE = "Interrupted by a restart of the server";
 
     public HarvestingClient find(Object pk) {
         return em.find(HarvestingClient.class, pk);
@@ -75,22 +81,55 @@ public class HarvestingClientDao implements java.io.Serializable {
 
     }
 
+    /**
+     * Starts a run of the client: marks it as harvesting and records a run
+     * in progress, unless it is harvesting already. The client's row stays
+     * locked from the check until the commit, so of two runs started at
+     * once only one starts.
+     *
+     * @return false when the client is harvesting already, or does not
+     *         exist; nothing is changed then
+     */
     @TransactionAttribute(TransactionAttributeType.REQUIRES_NEW)
-    public void setHarvestInProgress(Long hcId, Date startTime) {
-        HarvestingClient harvestingClient = em.find(HarvestingClient.class, hcId);
-        if (harvestingClient == null) {
-            return;
+    public boolean startHarvest(Long hcId, Date startTime) {
+        HarvestingClient harvestingClient = em.find(HarvestingClient.class, hcId, PESSIMISTIC_WRITE);
+        if (harvestingClient == null || harvestingClient.isHarvestingNow()) {
+            return false;
         }
-        em.refresh(harvestingClient);
         harvestingClient.setHarvestingNow(true);
-        if (harvestingClient.getRunHistory() == null) {
-            harvestingClient.setRunHistory(new ArrayList<>());
-        }
         ClientHarvestRun currentRun = new ClientHarvestRun();
         currentRun.setHarvestingClient(harvestingClient);
         currentRun.setStartTime(startTime);
         currentRun.setInProgress();
         harvestingClient.getRunHistory().add(currentRun);
+        return true;
+    }
+
+    /**
+     * Ends every run left in progress, as failed with
+     * {@value #INTERRUPTED_RUN_MESSAGE}, and clears the clients' harvesting
+     * flags: for the start of the server, when no run can be in progress and
+     * a flag still set was left by a run the server's shutdown interrupted.
+     * Without this such a client could not be harvested again.
+     *
+     * @param currentTime recorded as the finish time of the interrupted runs
+     */
+    @TransactionAttribute(TransactionAttributeType.REQUIRES_NEW)
+    public void resetAllHarvestsInProgress(Date currentTime) {
+        List<HarvestingClient> harvestingClients = em.createQuery(
+                "SELECT c FROM HarvestingClient c WHERE c.harvestingNow = true", HarvestingClient.class)
+                .getResultList();
+        for (HarvestingClient harvestingClient : harvestingClients) {
+            logger.warning("Harvesting client id=" + harvestingClient.getId()
+                    + " was left harvesting by an interrupted run; resetting it");
+            harvestingClient.setHarvestingNow(false);
+            ClientHarvestRun lastRun = harvestingClient.getLastRun();
+            if (isInProgress(lastRun)) {
+                lastRun.setFailed();
+                lastRun.setFinishTime(currentTime);
+                lastRun.setErrorMessage(INTERRUPTED_RUN_MESSAGE);
+            }
+        }
     }
 
     @TransactionAttribute(TransactionAttributeType.REQUIRES_NEW)
@@ -104,7 +143,7 @@ public class HarvestingClientDao implements java.io.Serializable {
     }
 
     @TransactionAttribute(TransactionAttributeType.REQUIRES_NEW)
-    public void setHarvestSuccess(Long hcId, Date currentTime, int harvestedCount, int failedCount, int deletedCount) {
+    public void setHarvestSuccess(Long hcId, Date currentTime, HarvesterResult result) {
         HarvestingClient harvestingClient = em.find(HarvestingClient.class, hcId);
         if (harvestingClient == null) {
             return;
@@ -119,14 +158,21 @@ public class HarvestingClientDao implements java.io.Serializable {
 
             currentRun.setSuccess();
             currentRun.setFinishTime(currentTime);
-            currentRun.setHarvestedDatasetCount(new Long(harvestedCount));
-            currentRun.setFailedDatasetCount(new Long(failedCount));
-            currentRun.setDeletedDatasetCount(new Long(deletedCount));
+            currentRun.setHarvestedDatasetCount((long) result.getNumHarvested());
+            currentRun.setFailedDatasetCount((long) result.getNumFailed());
+            currentRun.setDeletedDatasetCount((long) result.getNumDeleted());
+            currentRun.setUpdatedDatasetCount((long) result.getNumUpdated());
+            currentRun.setUnchangedDatasetCount((long) result.getNumUnchanged());
         }
     }
 
+    /**
+     * Ends the run in progress as failed.
+     *
+     * @param errorMessage why it failed, shown with the run's result
+     */
     @TransactionAttribute(TransactionAttributeType.REQUIRES_NEW)
-    public void setHarvestFailure(Long hcId, Date currentTime) {
+    public void setHarvestFailure(Long hcId, Date currentTime, String errorMessage) {
         HarvestingClient harvestingClient = em.find(HarvestingClient.class, hcId);
         if (harvestingClient == null) {
             return;
@@ -141,6 +187,7 @@ public class HarvestingClientDao implements java.io.Serializable {
 
             currentRun.setFailed();
             currentRun.setFinishTime(currentTime);
+            currentRun.setErrorMessage(errorMessage);
         }
     }
 
@@ -162,5 +209,11 @@ public class HarvestingClientDao implements java.io.Serializable {
             logger.info("Warning: exception trying to count harvested datasets by clients: " + ex.getMessage());
             return 0L;
         }
+    }
+
+    // -------------------- PRIVATE --------------------
+
+    private static boolean isInProgress(ClientHarvestRun run) {
+        return run != null && run.isInProgress();
     }
 }
