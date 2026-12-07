@@ -1,17 +1,20 @@
 package edu.harvard.iq.dataverse.harvest.client;
 
 import static edu.harvard.iq.dataverse.common.BundleUtil.getStringFromBundle;
+import static java.util.Collections.emptyList;
 import static java.util.Collections.singletonList;
+import static java.util.stream.Collectors.toList;
 import static java.util.logging.Level.WARNING;
 import static org.apache.commons.lang3.StringUtils.isEmpty;
 
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
+import java.util.concurrent.ExecutionException;
+import java.util.concurrent.Future;
 import java.util.logging.Level;
 import java.util.logging.Logger;
 import java.util.regex.Pattern;
-import java.util.stream.Collectors;
 
 import javax.ejb.EJB;
 import javax.faces.application.FacesMessage;
@@ -30,6 +33,7 @@ import org.omnifaces.cdi.ViewScoped;
 import edu.harvard.iq.dataverse.DataverseSession;
 import edu.harvard.iq.dataverse.NavigationWrapper;
 import edu.harvard.iq.dataverse.api.imports.HarvestImporterType;
+import edu.harvard.iq.dataverse.api.imports.ImportException;
 import edu.harvard.iq.dataverse.engine.command.DataverseRequest;
 import edu.harvard.iq.dataverse.engine.command.exception.CommandException;
 import edu.harvard.iq.dataverse.harvest.client.oai.OaiHandler;
@@ -64,6 +68,8 @@ public class HarvestingClientsPage implements java.io.Serializable {
     HarvesterServiceBean harvesterService;
     @EJB
     DataverseTimerServiceBean dataverseTimerService;
+    @EJB
+    DataciteDOIHarvester dataciteDOIHarvester;
     @Inject
     NavigationWrapper navigationWrapper;
     @Inject
@@ -212,7 +218,18 @@ public class HarvestingClientsPage implements java.io.Serializable {
     }
 
 
+    /**
+     * Starts a harvest of the client in the background, unless the client is
+     * being harvested already &ndash; the list of clients the page shows may
+     * be older than that harvest.
+     */
     public void runHarvest(HarvestingClient harvestingClient) {
+        if (isHarvestingNow(harvestingClient)) {
+            JsfHelper.addErrorMessage(getStringFromBundle("harvestclients.actions.runharvest.inprogress",
+                    harvestingClient.getName()));
+            configuredHarvestingClients = harvestingClientService.getAllHarvestingClients();
+            return;
+        }
         try {
             DataverseRequest dataverseRequest = new DataverseRequest(session.getUser(), (HttpServletRequest) null);
             harvesterService.doAsyncHarvest(dataverseRequest, harvestingClient);
@@ -262,6 +279,7 @@ public class HarvestingClientsPage implements java.io.Serializable {
         this.newHarvestingStyle = harvestingClient.getHarvestStyle();
 
         this.newHarvestType = harvestingClient.getHarvestType();
+        resetDryRun();
         this.dataciteConfigForm = isHarvestTypeDatacite()
                 ? new DataciteHarvesterConfigForm(
                         DataciteHarvesterConfig.fromJson(harvestingClient.getHarvesterConfig()))
@@ -585,6 +603,71 @@ public class HarvestingClientsPage implements java.io.Serializable {
         }
     }
 
+    /**
+     * Starts a dry run of the DataCite configuration as entered in the form,
+     * saved or not, against the datasets of the client being edited (none
+     * for a new client). The page polls {@link #checkDryRun()} until it ends.
+     */
+    public void startDryRun() {
+        resetDryRun();
+        try {
+            dryRun = dataciteDOIHarvester.dryRunInBackground(dataciteConfigForm.toConfig(),
+                    isEditMode() ? getSelectedClient().getId() : null);
+        } catch (IllegalArgumentException | ImportException e) {
+            dryRunError = e.getMessage();
+        }
+    }
+
+    /**
+     * Collects the result of the dry run in progress, if it has ended.
+     */
+    public void checkDryRun() {
+        if (dryRun == null || !dryRun.isDone()) {
+            return;
+        }
+        try {
+            dryRunResult = dryRun.get();
+        } catch (ExecutionException e) {
+            dryRunError = e.getCause().getMessage();
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            dryRunError = e.getMessage();
+        } finally {
+            dryRun = null;
+        }
+    }
+
+    /**
+     * The DOIs the dry run would remove, at most
+     * {@value #DRY_RUN_REMOVED_SHOWN} of them; empty when there is no result.
+     */
+    public List<String> getDryRunRemovedDoisShown() {
+        return dryRunResult == null
+                ? emptyList()
+                : dryRunResult.getRemovedDois().stream().limit(DRY_RUN_REMOVED_SHOWN).collect(toList());
+    }
+
+    /**
+     * How many of the DOIs the dry run would remove the page does not list.
+     */
+    public int getDryRunRemovedNotShown() {
+        return dryRunResult == null ? 0 : Math.max(0, dryRunResult.getRemoved() - DRY_RUN_REMOVED_SHOWN);
+    }
+
+    /**
+     * Returns true if the dry run would remove more DOIs than the page lists.
+     */
+    public boolean displayDryRunRemovedNotShown() {
+        return getDryRunRemovedNotShown() > 0;
+    }
+
+    /**
+     * Returns true if the dry run would remove any dataset.
+     */
+    public boolean displayDryRunRemovedDois() {
+        return dryRunResult != null && dryRunResult.getRemoved() > 0;
+    }
+
     public void backToStepOne() {
         this.initialSettingsValidated = false;
         this.createStep = CreateStep.ONE;
@@ -620,6 +703,16 @@ public class HarvestingClientsPage implements java.io.Serializable {
 
     private HarvestType newHarvestType = HarvestType.OAI;
     private DataciteHarvesterConfigForm dataciteConfigForm = new DataciteHarvesterConfigForm();
+
+    /**
+     * Largest number of DOIs a dry run lists as to be removed; the rest are
+     * only counted.
+     */
+    static final int DRY_RUN_REMOVED_SHOWN = 20;
+
+    private transient Future<DataciteDryRunResult> dryRun;
+    private DataciteDryRunResult dryRunResult;
+    private String dryRunError;
 
     UIInput newClientNicknameInputField;
     UIInput newClientUrlInputField;
@@ -661,6 +754,7 @@ public class HarvestingClientsPage implements java.io.Serializable {
 
         this.newHarvestType = HarvestType.OAI;
         this.dataciteConfigForm = new DataciteHarvesterConfigForm();
+        resetDryRun();
         this.harvestingScheduleRadio = harvestingScheduleRadioNone;
 
         this.newHarvestingScheduleDayOfWeek = "Sunday";
@@ -720,6 +814,24 @@ public class HarvestingClientsPage implements java.io.Serializable {
      */
     public DataciteHarvesterConfigForm getDataciteConfigForm() {
         return dataciteConfigForm;
+    }
+
+    public boolean isDryRunInProgress() {
+        return dryRun != null;
+    }
+
+    /**
+     * Result of the last dry run; null while none has ended, or it failed.
+     */
+    public DataciteDryRunResult getDryRunResult() {
+        return dryRunResult;
+    }
+
+    /**
+     * Why the last dry run failed; null unless it did.
+     */
+    public String getDryRunError() {
+        return dryRunError;
     }
 
     /**
@@ -1000,7 +1112,7 @@ public class HarvestingClientsPage implements java.io.Serializable {
         if (this.harvestingStylesSelectItems == null) {
             this.harvestingStylesSelectItems = Arrays.stream(HarvestStyle.values())
                     .map(style -> new SelectItem(style, style.getDescription()))
-                    .collect(Collectors.toList());
+                    .collect(toList());
         }
         return this.harvestingStylesSelectItems;
     }
@@ -1131,6 +1243,17 @@ public class HarvestingClientsPage implements java.io.Serializable {
     }
 
     // -------------------- PRIVATE ---------------------
+
+    private void resetDryRun() {
+        dryRun = null;
+        dryRunResult = null;
+        dryRunError = null;
+    }
+
+    private boolean isHarvestingNow(HarvestingClient harvestingClient) {
+        HarvestingClient current = harvestingClientService.find(harvestingClient.getId());
+        return current != null && current.isHarvestingNow();
+    }
 
     private void applySchedule(HarvestingClient harvestingClient) {
         if (!isNewHarvestingScheduled()) {

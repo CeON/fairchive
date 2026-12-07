@@ -89,6 +89,9 @@ public class DataCiteFindDoiResponse {
         @JsonProperty
         private List<RelatedIdentifier> relatedIdentifiers;
 
+        @JsonProperty
+        private String updated;
+
         // -------------------- GETTERS --------------------
 
         public int getCitationCount() {
@@ -97,6 +100,14 @@ public class DataCiteFindDoiResponse {
 
         public String getDoi() {
             return doi;
+        }
+
+        /**
+         * When DataCite last updated the record, in ISO 8601
+         * ({@code 2024-03-26T17:01:40.000Z}).
+         */
+        public String getUpdated() {
+            return updated;
         }
 
         public String getPrefix() {
@@ -155,6 +166,10 @@ public class DataCiteFindDoiResponse {
 
         public void setDoi(String doi) {
             this.doi = doi;
+        }
+
+        public void setUpdated(String updated) {
+            this.updated = updated;
         }
 
         public void setPrefix(String prefix) {
