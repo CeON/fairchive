@@ -1421,4 +1421,16 @@ public class DatasetPage implements Serializable {
    		JsfHelper.addInfoMessage(getStringFromBundle("dataset.unlocked.info"), 
    				getStringFromBundle("dataset.unlocked.info.details"));
     }
+    
+    public List<String> getDCRights() {
+        return datasetPageFacade.getDCRights(workingVersion.getId());
+    }
+
+    public List<String> getDCTermsLicenses() {
+        return datasetPageFacade.getDCTermsLicenses(workingVersion.getId());
+    }
+
+    public String getDCTermsAccessRights() {
+        return datasetPageFacade.getDCTermsAccessRights(workingVersion.getId());
+    }
 }

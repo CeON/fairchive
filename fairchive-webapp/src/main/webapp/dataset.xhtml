@@ -38,6 +38,18 @@
 	            <ui:repeat var="subject" value="#{DatasetPage.workingVersion.datasetSubjects}">
 	                <meta name="DC.subject" content="#{subject}"/>
 	            </ui:repeat>
+                <c:if test="#{!DatasetPage.dataset.hasActiveEmbargo()}">
+                    <ui:repeat var="dcRight" value="#{DatasetPage.getDCRights()}">
+                        <meta name="DC.rights" content="#{dcRight}"/>
+                    </ui:repeat>
+                    <ui:repeat var="dctermsLicense" value="#{DatasetPage.getDCTermsLicenses()}">
+                        <meta name="DCTERMS.license" content="#{dctermsLicense}"/>
+                    </ui:repeat>
+                    <c:if test="#{!empty DatasetPage.getDCTermsAccessRights()}">
+                        <meta name="DCTERMS.accessRights" content="#{DatasetPage.getDCTermsAccessRights()}"/>
+                    </c:if>
+                </c:if>
+	            
             </c:if>
         </ui:define>
         <ui:define name="jsonld_header">
