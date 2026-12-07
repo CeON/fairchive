@@ -2,9 +2,11 @@ package edu.harvard.iq.dataverse;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 import java.util.Optional;
 
@@ -25,6 +27,7 @@ import edu.harvard.iq.dataverse.persistence.GlobalId;
 import edu.harvard.iq.dataverse.persistence.datafile.DataFile;
 import edu.harvard.iq.dataverse.persistence.datafile.FileMetadata;
 import edu.harvard.iq.dataverse.persistence.datafile.license.FileTermsOfUse;
+import edu.harvard.iq.dataverse.persistence.datafile.license.License;
 import edu.harvard.iq.dataverse.persistence.datafile.license.TermsOfUseRepository;
 import edu.harvard.iq.dataverse.persistence.dataset.Dataset;
 import edu.harvard.iq.dataverse.persistence.dataset.DatasetVersion;
@@ -247,5 +250,333 @@ class DatasetPageFacadeTest {
 
         //then
         assertThat(fileSize).isEqualTo(1);
+    }
+    
+    @Test
+    void getDcRightsSingleMetadataTest() {
+        // given
+        DatasetVersion datasetVersion = mock(DatasetVersion.class);
+        FileMetadata m1 = mock(FileMetadata.class);
+        FileTermsOfUse ftu1 = new FileTermsOfUse();
+        ftu1.setAllRightsReserved(false);
+        License l1 = new License();
+        l1.setName("name1");
+        l1.setUrl("url1");
+        l1.setSpdxUrl("spdx-url1");
+        l1.setSpdxOtherWebPage("spdx-other-page");
+        ftu1.setLicense(l1);
+
+        // when
+        when(m1.getTermsOfUse()).thenReturn(ftu1);
+        when(datasetVersion.getFileMetadatas()).thenReturn(Arrays.asList(m1));
+        Mockito.when(dsvRepository.findById(1L)).thenReturn(Optional.of(datasetVersion));
+
+        // then
+        List<String> rights = datasetPageFacade.getDCRights(1L);
+        assertThat(rights).contains("spdx-other-page");
+
+        // given
+        l1.setSpdxOtherWebPage("");
+
+        // then
+        rights = datasetPageFacade.getDCRights(1L);
+        assertThat(rights).contains("spdx-url1");
+
+        // given
+        l1.setSpdxUrl("");
+
+        // then
+        rights = datasetPageFacade.getDCRights(1L);
+        assertThat(rights).contains("url1");
+
+        // given
+        l1.setUrl("");
+
+        // then
+        rights = datasetPageFacade.getDCRights(1L);
+        assertThat(rights).contains("name1");
+
+        // given
+        ftu1.setLicense(null);
+        ftu1.setAllRightsReserved(true);
+
+        // then
+        rights = datasetPageFacade.getDCRights(1L);
+        assertThat(rights).contains("All rights reserved");
+    }
+
+    @Test
+    void getDcRightsMultipleMetadataTest() {
+        // given
+        DatasetVersion datasetVersion = mock(DatasetVersion.class);
+        FileMetadata m1 = mock(FileMetadata.class);
+        FileTermsOfUse ftu1 = new FileTermsOfUse();
+        ftu1.setAllRightsReserved(false);
+        License l1 = new License();
+        l1.setName("name1");
+        l1.setUrl("url1");
+        l1.setSpdxUrl("spdx-url1");
+        l1.setSpdxOtherWebPage("spdx-other-page1");
+        ftu1.setLicense(l1);
+        when(m1.getTermsOfUse()).thenReturn(ftu1);
+
+        FileMetadata m2 = mock(FileMetadata.class);
+        FileTermsOfUse ftu2 = new FileTermsOfUse();
+        ftu2.setAllRightsReserved(false);
+        License l2 = new License();
+        l2.setName("name1");
+        l2.setUrl("url1");
+        l2.setSpdxUrl("spdx-url1");
+        l2.setSpdxOtherWebPage("spdx-other-page1");
+        ftu2.setLicense(l1);
+        when(m2.getTermsOfUse()).thenReturn(ftu2);
+
+        FileMetadata m3 = mock(FileMetadata.class);
+        FileTermsOfUse ftu3 = new FileTermsOfUse();
+        ftu3.setAllRightsReserved(false);
+        License l3 = new License();
+        l3.setName("name2");
+        l3.setUrl("url2");
+        l3.setSpdxUrl("spdx-url2");
+        l3.setSpdxOtherWebPage("spdx-other-page2");
+        ftu3.setLicense(l3);
+        when(m3.getTermsOfUse()).thenReturn(ftu3);
+
+        FileMetadata m4 = mock(FileMetadata.class);
+        FileTermsOfUse ftu4 = new FileTermsOfUse();
+        ftu4.setAllRightsReserved(true);
+        when(m4.getTermsOfUse()).thenReturn(ftu4);
+
+        // when
+        when(datasetVersion.getFileMetadatas()).thenReturn(Arrays.asList(m1, m2, m3, m4));
+        Mockito.when(dsvRepository.findById(1L)).thenReturn(Optional.of(datasetVersion));
+
+        // then
+        List<String> rights = datasetPageFacade.getDCRights(1L);
+        assertThat(rights).containsExactly("spdx-other-page1", "spdx-other-page2", "All rights reserved");
+    }
+
+    @Test
+    void getDcTermsLicensesSingleMetadataTest() {
+        // given
+        DatasetVersion datasetVersion = mock(DatasetVersion.class);
+        FileMetadata m1 = mock(FileMetadata.class);
+        FileTermsOfUse ftu1 = new FileTermsOfUse();
+        ftu1.setAllRightsReserved(false);
+        License l1 = new License();
+        l1.setName("name1");
+        l1.setUrl("url1");
+        l1.setSpdxUrl("spdx-url1");
+        l1.setSpdxOtherWebPage("spdx-other-page");
+        ftu1.setLicense(l1);
+
+        // when
+        when(m1.getTermsOfUse()).thenReturn(ftu1);
+        when(datasetVersion.getFileMetadatas()).thenReturn(Arrays.asList(m1));
+        Mockito.when(dsvRepository.findById(1L)).thenReturn(Optional.of(datasetVersion));
+
+        // then
+        List<String> rights = datasetPageFacade.getDCTermsLicenses(1L);
+        assertThat(rights).contains("spdx-other-page");
+
+        // given
+        l1.setSpdxOtherWebPage("");
+
+        // then
+        rights = datasetPageFacade.getDCTermsLicenses(1L);
+        assertThat(rights).contains("spdx-url1");
+
+        // given
+        l1.setSpdxUrl("");
+
+        // then
+        rights = datasetPageFacade.getDCTermsLicenses(1L);
+        assertThat(rights).contains("url1");
+
+        // given
+        l1.setUrl("");
+
+        // then
+        rights = datasetPageFacade.getDCTermsLicenses(1L);
+        assertThat(rights).isEmpty();;
+
+        // given
+        ftu1.setLicense(null);
+        ftu1.setAllRightsReserved(true);
+
+        // then
+        rights = datasetPageFacade.getDCTermsLicenses(1L);
+        assertThat(rights).isEmpty();
+    }
+
+    @Test
+    void getDcTermsLicensesMultipleMetadataTest() {
+        // given
+        DatasetVersion datasetVersion = mock(DatasetVersion.class);
+        FileMetadata m1 = mock(FileMetadata.class);
+        FileTermsOfUse ftu1 = new FileTermsOfUse();
+        ftu1.setAllRightsReserved(false);
+        License l1 = new License();
+        l1.setName("name1");
+        l1.setUrl("url1");
+        l1.setSpdxUrl("spdx-url1");
+        l1.setSpdxOtherWebPage("spdx-other-page1");
+        ftu1.setLicense(l1);
+        when(m1.getTermsOfUse()).thenReturn(ftu1);
+
+        FileMetadata m2 = mock(FileMetadata.class);
+        FileTermsOfUse ftu2 = new FileTermsOfUse();
+        ftu2.setAllRightsReserved(false);
+        License l2 = new License();
+        l2.setName("name1");
+        l2.setUrl("url1");
+        l2.setSpdxUrl("spdx-url1");
+        l2.setSpdxOtherWebPage("spdx-other-page1");
+        ftu2.setLicense(l1);
+        when(m2.getTermsOfUse()).thenReturn(ftu2);
+
+        FileMetadata m3 = mock(FileMetadata.class);
+        FileTermsOfUse ftu3 = new FileTermsOfUse();
+        ftu3.setAllRightsReserved(false);
+        License l3 = new License();
+        l3.setName("name2");
+        l3.setUrl("url2");
+        l3.setSpdxUrl("spdx-url2");
+        l3.setSpdxOtherWebPage("spdx-other-page2");
+        ftu3.setLicense(l3);
+        when(m3.getTermsOfUse()).thenReturn(ftu3);
+
+        FileMetadata m4 = mock(FileMetadata.class);
+        FileTermsOfUse ftu4 = new FileTermsOfUse();
+        ftu4.setAllRightsReserved(true);
+        when(m4.getTermsOfUse()).thenReturn(ftu4);
+
+        // when
+        when(datasetVersion.getFileMetadatas()).thenReturn(Arrays.asList(m1, m2, m3, m4));
+        Mockito.when(dsvRepository.findById(1L)).thenReturn(Optional.of(datasetVersion));
+
+        // then
+        List<String> rights = datasetPageFacade.getDCTermsLicenses(1L);
+        assertThat(rights).containsExactly("spdx-other-page1", "spdx-other-page2");
+    }
+
+    @Test
+    void getDcAccessRightsPartiallyRestrictedTest() {
+        // given
+        DatasetVersion datasetVersion = mock(DatasetVersion.class);
+        FileMetadata m1 = mock(FileMetadata.class);
+        FileTermsOfUse ftu1 = new FileTermsOfUse();
+        ftu1.setAllRightsReserved(false);
+        License l1 = new License();
+        l1.setName("name1");
+        l1.setUrl("url1");
+        l1.setSpdxUrl("spdx-url1");
+        l1.setSpdxOtherWebPage("spdx-other-page1");
+        ftu1.setLicense(l1);
+        when(m1.getTermsOfUse()).thenReturn(ftu1);
+
+        FileMetadata m2 = mock(FileMetadata.class);
+        FileTermsOfUse ftu2 = new FileTermsOfUse();
+        ftu2.setAllRightsReserved(false);
+        License l2 = new License();
+        l2.setName("name1");
+        l2.setUrl("url1");
+        l2.setSpdxUrl("spdx-url1");
+        l2.setSpdxOtherWebPage("spdx-other-page1");
+        ftu2.setLicense(l1);
+        when(m2.getTermsOfUse()).thenReturn(ftu2);
+
+        FileMetadata m3 = mock(FileMetadata.class);
+        FileTermsOfUse ftu3 = new FileTermsOfUse();
+        ftu3.setAllRightsReserved(false);
+        License l3 = new License();
+        l3.setName("name2");
+        l3.setUrl("url2");
+        l3.setSpdxUrl("spdx-url2");
+        l3.setSpdxOtherWebPage("spdx-other-page2");
+        ftu3.setLicense(l3);
+        when(m3.getTermsOfUse()).thenReturn(ftu3);
+
+        FileMetadata m4 = mock(FileMetadata.class);
+        FileTermsOfUse ftu4 = new FileTermsOfUse();
+        ftu4.setAllRightsReserved(true);
+        when(m4.getTermsOfUse()).thenReturn(ftu4);
+
+        // when
+        when(datasetVersion.getFileMetadatas()).thenReturn(Arrays.asList(m1, m2, m3, m4));
+        Mockito.when(dsvRepository.findById(1L)).thenReturn(Optional.of(datasetVersion));
+
+        // then
+        String accessRights = datasetPageFacade.getDCTermsAccessRights(1L);
+        assertThat(accessRights).isEqualTo("partially resctricted");
+    }
+ 
+    @Test
+    void getDcAccessRightsOpenTest() {
+        // given
+        DatasetVersion datasetVersion = mock(DatasetVersion.class);
+        FileMetadata m1 = mock(FileMetadata.class);
+        FileTermsOfUse ftu1 = new FileTermsOfUse();
+        ftu1.setAllRightsReserved(false);
+        License l1 = new License();
+        l1.setName("name1");
+        l1.setUrl("url1");
+        l1.setSpdxUrl("spdx-url1");
+        l1.setSpdxOtherWebPage("spdx-other-page1");
+        ftu1.setLicense(l1);
+        when(m1.getTermsOfUse()).thenReturn(ftu1);
+
+        FileMetadata m2 = mock(FileMetadata.class);
+        FileTermsOfUse ftu2 = new FileTermsOfUse();
+        ftu2.setAllRightsReserved(false);
+        License l2 = new License();
+        l2.setName("name1");
+        l2.setUrl("url1");
+        l2.setSpdxUrl("spdx-url1");
+        l2.setSpdxOtherWebPage("spdx-other-page1");
+        ftu2.setLicense(l1);
+        when(m2.getTermsOfUse()).thenReturn(ftu2);
+
+        FileMetadata m3 = mock(FileMetadata.class);
+        FileTermsOfUse ftu3 = new FileTermsOfUse();
+        ftu3.setAllRightsReserved(false);
+        License l3 = new License();
+        l3.setName("name2");
+        l3.setUrl("url2");
+        l3.setSpdxUrl("spdx-url2");
+        l3.setSpdxOtherWebPage("spdx-other-page2");
+        ftu3.setLicense(l3);
+        when(m3.getTermsOfUse()).thenReturn(ftu3);
+
+        // when
+        when(datasetVersion.getFileMetadatas()).thenReturn(Arrays.asList(m1, m2, m3));
+        Mockito.when(dsvRepository.findById(1L)).thenReturn(Optional.of(datasetVersion));
+
+        // then
+        String accessRights = datasetPageFacade.getDCTermsAccessRights(1L);
+        assertThat(accessRights).isEqualTo("open");
+    }
+
+    @Test
+    void getDcAccessRightsRestrictedTest() {
+        // given
+        DatasetVersion datasetVersion = mock(DatasetVersion.class);
+        FileMetadata m1 = mock(FileMetadata.class);
+        FileTermsOfUse ftu1 = new FileTermsOfUse();
+        ftu1.setAllRightsReserved(true);
+        when(m1.getTermsOfUse()).thenReturn(ftu1);
+
+        FileMetadata m2 = mock(FileMetadata.class);
+        FileTermsOfUse ftu2 = new FileTermsOfUse();
+        ftu2.setAllRightsReserved(true);
+        when(m2.getTermsOfUse()).thenReturn(ftu2);
+
+        // when
+        when(datasetVersion.getFileMetadatas()).thenReturn(Arrays.asList(m1, m2));
+        Mockito.when(dsvRepository.findById(1L)).thenReturn(Optional.of(datasetVersion));
+
+        // then
+        String accessRights = datasetPageFacade.getDCTermsAccessRights(1L);
+        assertThat(accessRights).isEqualTo("resctricted");
     }
 }

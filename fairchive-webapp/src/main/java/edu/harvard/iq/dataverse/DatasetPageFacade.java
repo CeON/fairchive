@@ -1,10 +1,14 @@
 package edu.harvard.iq.dataverse;
 
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
+import java.util.stream.Collectors;
 
 import javax.ejb.Stateless;
 import javax.inject.Inject;
+
+import org.apache.commons.lang3.StringUtils;
 
 import edu.harvard.iq.dataverse.dataset.DatasetService;
 import edu.harvard.iq.dataverse.dataset.difference.DatasetFileTermDifferenceItem;
@@ -13,6 +17,7 @@ import edu.harvard.iq.dataverse.engine.command.DataverseRequest;
 import edu.harvard.iq.dataverse.persistence.datafile.DataFile;
 import edu.harvard.iq.dataverse.persistence.datafile.FileMetadata;
 import edu.harvard.iq.dataverse.persistence.datafile.license.FileTermsOfUse;
+import edu.harvard.iq.dataverse.persistence.datafile.license.License;
 import edu.harvard.iq.dataverse.persistence.datafile.license.TermsOfUseRepository;
 import edu.harvard.iq.dataverse.persistence.dataset.Dataset;
 import edu.harvard.iq.dataverse.persistence.dataset.DatasetVersion;
@@ -24,6 +29,10 @@ import edu.harvard.iq.dataverse.persistence.dataverse.Dataverse;
  */
 @Stateless
 public class DatasetPageFacade {
+
+    private static final String ACCESS_RIGTHS_RESTRICTED = "resctricted";
+    private static final String ACCESS_RIGTHS_PARTALLY_RESTRICTED = "partially resctricted";
+    private static final String ACCESS_RIGTHS_OPEN = "open";
 
     private DatasetVersionRepository dsvRepository;
     private LicenseDifferenceFinder licenseDifferenceFinder;
@@ -121,5 +130,69 @@ public class DatasetPageFacade {
                                 .orElseThrow(() -> new IllegalStateException("Provided dataset version id couldn't be found id: " + dsvId))
                                 .getFileMetadatas().size();
     }
+    
+    public List<String> getDCRights(Long datasetVersionId) {
+    	DatasetVersion dsv = dsvRepository.findById(datasetVersionId)
+                .orElseThrow(() -> new IllegalStateException("Provided dataset version id couldn't be found id: " + datasetVersionId));
+        List<String> rights = new ArrayList<>();
+        List<FileMetadata> filesMetadatas = dsv.getFileMetadatas();
+        filesMetadatas.forEach(fileMetadata -> {
+            if (fileMetadata.getTermsOfUse().getTermsOfUseType().equals(FileTermsOfUse.TermsOfUseType.ALL_RIGHTS_RESERVED)) {
+                rights.add(fileMetadata.getTermsOfUse().getDisplayText());
+            } else if (!fileMetadata.getTermsOfUse().getTermsOfUseType().equals(FileTermsOfUse.TermsOfUseType.RESTRICTED)) {
+                License license = fileMetadata.getTermsOfUse().getLicense();
+                if (StringUtils.isNotEmpty(license.getSpdxOtherWebPage())) {
+                    rights.add(license.getSpdxOtherWebPage());
+                } else if (StringUtils.isNotEmpty(license.getSpdxUrl())) {
+                    rights.add(license.getSpdxUrl());
+                }  else if (StringUtils.isNotEmpty(license.getUrl())) {
+                    rights.add(license.getUrl());
+                } else if (StringUtils.isNotEmpty(license.getName())) {
+                    rights.add(license.getName());
+                } 
+            }
+        });
+        return rights.stream().distinct().collect(Collectors.toList());
+    }
+
+    public List<String> getDCTermsLicenses(Long datasetVersionId) {
+    	DatasetVersion dsv = dsvRepository.findById(datasetVersionId)
+                .orElseThrow(() -> new IllegalStateException("Provided dataset version id couldn't be found id: " + datasetVersionId));        List<String> rights = new ArrayList<>();
+        List<FileMetadata> filesMetadatas = dsv.getFileMetadatas();
+        filesMetadatas.forEach(fileMetadata -> {
+            if (!fileMetadata.getTermsOfUse().getTermsOfUseType().equals(FileTermsOfUse.TermsOfUseType.ALL_RIGHTS_RESERVED)
+                    && !fileMetadata.getTermsOfUse().getTermsOfUseType().equals(FileTermsOfUse.TermsOfUseType.RESTRICTED)) {
+                License license = fileMetadata.getTermsOfUse().getLicense();
+                if (StringUtils.isNotEmpty(license.getSpdxOtherWebPage())) {
+                    rights.add(license.getSpdxOtherWebPage());
+                } else if (StringUtils.isNotEmpty(license.getSpdxUrl())) {
+                    rights.add(license.getSpdxUrl());
+                } else if (StringUtils.isNotEmpty(license.getUrl())) {
+                    rights.add(license.getUrl());
+                } 
+            }
+        });
+        return rights.stream().distinct().collect(Collectors.toList());
+    }
+
+    public String getDCTermsAccessRights(Long datasetVersionId) {
+    	DatasetVersion dsv = dsvRepository.findById(datasetVersionId)
+                .orElseThrow(() -> new IllegalStateException("Provided dataset version id couldn't be found id: " + datasetVersionId));        String rights = "";
+        List<FileMetadata> filesMetadatas = dsv.getFileMetadatas();
+        for (FileMetadata fileMetadata:filesMetadatas) {
+            if (fileMetadata.getTermsOfUse().getTermsOfUseType().equals(FileTermsOfUse.TermsOfUseType.LICENSE_BASED) && StringUtils.isEmpty(rights)) {
+                rights = ACCESS_RIGTHS_OPEN;
+            } else if (fileMetadata.getTermsOfUse().getTermsOfUseType().equals(FileTermsOfUse.TermsOfUseType.LICENSE_BASED) && "restricted".equals(rights)) {
+                rights = ACCESS_RIGTHS_PARTALLY_RESTRICTED;
+            } else if (fileMetadata.getTermsOfUse().getTermsOfUseType().equals(FileTermsOfUse.TermsOfUseType.ALL_RIGHTS_RESERVED) && StringUtils.isEmpty(rights)) {
+                rights = ACCESS_RIGTHS_RESTRICTED;
+                }
+            else if (fileMetadata.getTermsOfUse().getTermsOfUseType().equals(FileTermsOfUse.TermsOfUseType.ALL_RIGHTS_RESERVED) && "open".equals(rights)) {
+                rights = ACCESS_RIGTHS_PARTALLY_RESTRICTED;
+            }
+        }
+        return rights;
+    }
+
 
 }

@@ -1423,14 +1423,14 @@ public class DatasetPage implements Serializable {
     }
     
     public List<String> getDCRights() {
-        return LicenseMetaCalculator.getDCRights(workingVersion);
+        return datasetPageFacade.getDCRights(workingVersion.getId());
     }
 
     public List<String> getDCTermsLicenses() {
-        return LicenseMetaCalculator.getDCTermsLicenses(workingVersion);
+        return datasetPageFacade.getDCTermsLicenses(workingVersion.getId());
     }
 
     public String getDCTermsAccessRights() {
-        return LicenseMetaCalculator.getDCTermsAccessRights(workingVersion);
+        return datasetPageFacade.getDCTermsAccessRights(workingVersion.getId());
     }
 }
