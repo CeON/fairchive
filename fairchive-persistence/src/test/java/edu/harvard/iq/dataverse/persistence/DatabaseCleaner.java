@@ -32,6 +32,9 @@ public class DatabaseCleaner {
         dropAllTables();
         dropAllSequences();
         startupFlywayMigrator.migrateDatabase();
+        // entities cached from the dropped rows would otherwise outlive
+        // them, and be merged with new rows reusing their ids
+        em.getEntityManagerFactory().getCache().evictAll();
     }
 
     // -------------------- PRIVATE --------------------

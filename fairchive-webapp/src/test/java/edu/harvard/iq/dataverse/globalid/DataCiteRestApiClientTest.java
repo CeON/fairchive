@@ -21,12 +21,15 @@ import java.util.Map;
 import static com.github.tomakehurst.wiremock.client.WireMock.aResponse;
 import static com.github.tomakehurst.wiremock.client.WireMock.equalTo;
 import static com.github.tomakehurst.wiremock.client.WireMock.get;
+import static com.github.tomakehurst.wiremock.client.WireMock.getRequestedFor;
 import static com.github.tomakehurst.wiremock.client.WireMock.urlEqualTo;
 import static com.github.tomakehurst.wiremock.client.WireMock.urlPathEqualTo;
 import static com.github.tomakehurst.wiremock.core.WireMockConfiguration.wireMockConfig;
+import static com.github.tomakehurst.wiremock.stubbing.Scenario.STARTED;
 import static java.util.Collections.singletonMap;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.assertj.core.api.Assertions.catchThrowable;
 import static org.mockito.Mockito.when;
 
 @ExtendWith(MockitoExtension.class)
@@ -50,6 +53,7 @@ public class DataCiteRestApiClientTest {
     public void beforeEach() throws IOException {
         wireMockServer.resetAll();
         dataCiteRestApiClient.postConstruct();
+        dataCiteRestApiClient.setRetryDelaysMillis(0L, 0L, 0L);
     }
     
     @AfterAll
@@ -80,6 +84,7 @@ public class DataCiteRestApiClientTest {
         assertThat(attributes.getSuffix()).isEqualTo("0012");
         assertThat(attributes.getPublisher()).isEqualTo("DataCite");
         assertThat(attributes.getPublicationYear()).isEqualTo(2020);
+        assertThat(attributes.getUpdated()).isEqualTo("2020-08-13T19:31:56.000Z");
 
         assertThat(attributes.getTitles()).hasSize(1);
         assertThat(attributes.getTitles().get(0).getTitle()).isEqualTo("Example");
@@ -271,6 +276,108 @@ public class DataCiteRestApiClientTest {
                 .isInstanceOf(HttpResponseException.class)
                 .hasMessageContaining("status code: 400")
                 .hasMessageContaining("Lexical error");
+    }
+
+    @Test
+    void searchDois__rateLimitedOnce() throws IOException {
+        // given
+        mockRestApiUrlSetting();
+        wireMockServer.stubFor(get(urlPathEqualTo("/dois")).inScenario("rate limit")
+                .whenScenarioStateIs(STARTED)
+                .willReturn(aResponse().withStatus(429).withStatusMessage("Too Many Requests"))
+                .willSetStateTo("limit passed"));
+        wireMockServer.stubFor(get(urlPathEqualTo("/dois")).inScenario("rate limit")
+                .whenScenarioStateIs("limit passed")
+                .willReturn(aResponse()
+                        .withStatus(200)
+                        .withBody("{\"data\":[],\"meta\":{\"total\":0},\"links\":{}}")));
+
+        // when
+        DataCiteDoisPage page = dataCiteRestApiClient.searchDois(singletonMap("affiliation-country", "PL"),
+                DataCiteRestApiClient.FIRST_CURSOR, 2);
+
+        // then
+        assertThat(page.getMeta().getTotal()).isEqualTo(0);
+        wireMockServer.verify(2, getRequestedFor(urlPathEqualTo("/dois")));
+    }
+
+    @Test
+    void searchDois__serverErrorPersists() {
+        // given
+        mockRestApiUrlSetting();
+        wireMockServer.stubFor(get(urlPathEqualTo("/dois"))
+                .willReturn(aResponse().withStatus(503).withStatusMessage("Service Unavailable")));
+
+        // when & then
+        assertThatThrownBy(() -> dataCiteRestApiClient.searchDois(singletonMap("affiliation-country", "PL"),
+                DataCiteRestApiClient.FIRST_CURSOR, 2))
+                .isInstanceOf(HttpResponseException.class)
+                .hasMessageContaining("status code: 503");
+        wireMockServer.verify(4, getRequestedFor(urlPathEqualTo("/dois")));
+    }
+
+    @Test
+    void searchDois__badRequestNotRetried() {
+        // given
+        mockRestApiUrlSetting();
+        wireMockServer.stubFor(get(urlPathEqualTo("/dois"))
+                .willReturn(aResponse().withStatus(400).withStatusMessage("Bad Request")));
+
+        // when
+        catchThrowable(() -> dataCiteRestApiClient.searchDois(singletonMap("affiliation-country", "PL"),
+                DataCiteRestApiClient.FIRST_CURSOR, 2));
+
+        // then
+        wireMockServer.verify(1, getRequestedFor(urlPathEqualTo("/dois")));
+    }
+
+    @Test
+    void findDoi__serverErrorNotRetried() {
+        // given
+        mockRestApiUrlSetting();
+        wireMockServer.stubFor(get(urlEqualTo("/dois/10.5438/0012"))
+                .willReturn(aResponse().withStatus(503).withStatusMessage("Service Unavailable")));
+
+        // when & then
+        assertThatThrownBy(() -> dataCiteRestApiClient.findDoi("10.5438", "0012"))
+                .isInstanceOf(HttpResponseException.class)
+                .hasMessageContaining("status code: 503");
+        wireMockServer.verify(1, getRequestedFor(urlEqualTo("/dois/10.5438/0012")));
+    }
+
+    @Test
+    void findDoiWithRetries__rateLimitedOnce() throws IOException {
+        // given
+        mockRestApiUrlSetting();
+        wireMockServer.stubFor(get(urlEqualTo("/dois/10.5438/0012")).inScenario("rate limit")
+                .whenScenarioStateIs(STARTED)
+                .willReturn(aResponse().withStatus(429).withStatusMessage("Too Many Requests"))
+                .willSetStateTo("limit passed"));
+        wireMockServer.stubFor(get(urlEqualTo("/dois/10.5438/0012")).inScenario("rate limit")
+                .whenScenarioStateIs("limit passed")
+                .willReturn(aResponse()
+                        .withStatus(200)
+                        .withBody("{\"data\":{\"attributes\":{\"doi\":\"10.5438/0012\"}}}")));
+
+        // when
+        DataCiteFindDoiResponse doiResponse = dataCiteRestApiClient.findDoiWithRetries("10.5438", "0012");
+
+        // then
+        assertThat(doiResponse.getAttributes().getDoi()).isEqualTo("10.5438/0012");
+        wireMockServer.verify(2, getRequestedFor(urlEqualTo("/dois/10.5438/0012")));
+    }
+
+    @Test
+    void findDoiWithRetries__notFoundNotRetried() {
+        // given
+        mockRestApiUrlSetting();
+        wireMockServer.stubFor(get(urlEqualTo("/dois/10.5438/0012")).willReturn(aResponse().withStatus(404)));
+
+        // when
+        catchThrowable(() -> dataCiteRestApiClient.findDoiWithRetries("10.5438", "0012"));
+
+        // then
+        wireMockServer.verify(1, getRequestedFor(urlEqualTo("/dois/10.5438/0012")));
     }
 
     @Test

@@ -7,6 +7,7 @@ import java.io.Serializable;
 import java.util.Date;
 import java.util.Objects;
 
+import javax.persistence.Column;
 import javax.persistence.Entity;
 import javax.persistence.GeneratedValue;
 import javax.persistence.Id;
@@ -36,6 +37,11 @@ public class ClientHarvestRun implements Serializable {
     private Long harvestedDatasetCount = 0L;
     private Long failedDatasetCount = 0L;
     private Long deletedDatasetCount = 0L;
+    private Long updatedDatasetCount = 0L;
+    private Long unchangedDatasetCount = 0L;
+
+    @Column(columnDefinition = "TEXT")
+    private String errorMessage;
 
     @ManyToOne
     @JoinColumn(nullable = false)
@@ -85,7 +91,13 @@ public class ClientHarvestRun implements Serializable {
 	}
 
     public String getDetailedResultLabel() {
-        if (isSuccess()) {
+        if (isSuccess() && isDataciteRun()) {
+            return new StringBuilder("Added: ").append(this.harvestedDatasetCount).
+                    append(", Updated: ").append(this.updatedDatasetCount).
+                    append(", Deleted: ").append(this.deletedDatasetCount).
+                    append(", Unchanged: ").append(this.unchangedDatasetCount).
+                    append(", Failed: ").append(this.failedDatasetCount).toString();
+        } else if (isSuccess()) {
         	return new StringBuilder(RESULT_LABEL_SUCCESS).append("; ").
         			append(this.harvestedDatasetCount).append(" harvested, ").
         			append(this.deletedDatasetCount).append(" deleted, ").
@@ -165,10 +177,53 @@ public class ClientHarvestRun implements Serializable {
     public void setDeletedDatasetCount(final Long count) {
         this.deletedDatasetCount = count;
     }
+
+    /**
+     * Number of datasets replaced because their source record changed; a
+     * DataCite harvest counts them apart from the added ones, which
+     * {@link #getHarvestedDatasetCount()} gives.
+     */
+    public Long getUpdatedDatasetCount() {
+        return this.updatedDatasetCount;
+    }
+
+    public void setUpdatedDatasetCount(final Long count) {
+        this.updatedDatasetCount = count;
+    }
+
+    /**
+     * Number of datasets left untouched because their source record did not
+     * change since they were harvested; counted by a DataCite harvest only.
+     */
+    public Long getUnchangedDatasetCount() {
+        return this.unchangedDatasetCount;
+    }
+
+    public void setUnchangedDatasetCount(final Long count) {
+        this.unchangedDatasetCount = count;
+    }
+
+    /**
+     * Why a failed run failed, as the harvest reported it; null for a run
+     * that did not fail, or failed before this was recorded.
+     */
+    public String getErrorMessage() {
+        return this.errorMessage;
+    }
+
+    public void setErrorMessage(final String errorMessage) {
+        this.errorMessage = errorMessage;
+    }
     
 	boolean isNonEmpty() {
 		return isSuccess() && 
-				(this.harvestedDatasetCount > 0L || this.deletedDatasetCount > 0L);
+				(this.harvestedDatasetCount > 0L || this.deletedDatasetCount > 0L
+						|| this.updatedDatasetCount > 0L);
+	}
+
+	private boolean isDataciteRun() {
+		return this.harvestingClient != null
+				&& this.harvestingClient.getHarvestType() == HarvestType.DATACITE_DOI;
 	}
 
     @Override

@@ -107,6 +107,51 @@ public class HarvestingClientTest {
 	}
 	
 	@Test
+	void getDetailedResultLabel__dataciteRun() {
+		// given
+		HarvestingClient client = new HarvestingClient();
+		client.setHarvestType(HarvestType.DATACITE_DOI);
+		ClientHarvestRun run = new ClientHarvestRun();
+		run.setHarvestingClient(client);
+		run.setResult(ClientHarvestRun.RunResultType.SUCCESS);
+		run.setHarvestedDatasetCount(12L);
+		run.setUpdatedDatasetCount(5L);
+		run.setDeletedDatasetCount(3L);
+		run.setUnchangedDatasetCount(840L);
+		run.setFailedDatasetCount(1L);
+
+		// when & then
+		assertThat(run.getDetailedResultLabel())
+				.isEqualTo("Added: 12, Updated: 5, Deleted: 3, Unchanged: 840, Failed: 1");
+	}
+
+	@Test
+	void getDetailedResultLabel__failedDataciteRun() {
+		// given
+		HarvestingClient client = new HarvestingClient();
+		client.setHarvestType(HarvestType.DATACITE_DOI);
+		ClientHarvestRun run = new ClientHarvestRun();
+		run.setHarvestingClient(client);
+		run.setResult(ClientHarvestRun.RunResultType.FAILURE);
+
+		// when & then
+		assertThat(run.getDetailedResultLabel()).isEqualTo("FAILED");
+	}
+
+	@Test
+	void getLastNonEmptyRun__onlyUpdatedDatasets() {
+		// given
+		HarvestingClient client = new HarvestingClient();
+		ClientHarvestRun run = new ClientHarvestRun();
+		run.setResult(ClientHarvestRun.RunResultType.SUCCESS);
+		run.setUpdatedDatasetCount(2L);
+		client.addRun(run);
+
+		// when & then
+		assertThat(client.getLastNonEmptyRun()).isSameAs(run);
+	}
+
+	@Test
 	void getScheduleDescription_notScheduled() {
 		HarvestingClient client = new HarvestingClient();
 		

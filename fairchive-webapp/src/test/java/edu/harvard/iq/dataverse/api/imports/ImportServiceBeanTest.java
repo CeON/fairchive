@@ -9,6 +9,7 @@ import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 import java.util.ArrayList;
+import java.util.Date;
 import java.util.List;
 
 import javax.persistence.EntityManager;
@@ -22,6 +23,7 @@ import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
+import edu.harvard.iq.dataverse.api.dto.DatasetDTO;
 import edu.harvard.iq.dataverse.EjbDataverseEngine;
 import edu.harvard.iq.dataverse.dataset.DatasetService;
 import edu.harvard.iq.dataverse.engine.command.DataverseRequest;
@@ -220,6 +222,23 @@ class ImportServiceBeanTest {
                 .contains("\"authority\": \"10.5072\"")
                 .contains("\"identifier\": \"FK2/TEST123\"")
                 .contains("Harvested title");
+    }
+
+    @Test
+    void doImportHarvestedDataset__datasetDto_sourceUpdateTime() throws Exception {
+        // given
+        Dataset dataset = createDatasetWithInvalidFields();
+        Date sourceUpdateTime = new Date(1711472500000L);
+        when(harvestedJsonParser.parseDataset(anyString())).thenReturn(dataset);
+        when(datasetService.findByGlobalId(anyString())).thenReturn(null);
+        when(engineSvc.submit(any(CreateHarvestedDatasetCommand.class))).thenReturn(dataset);
+
+        // when
+        Dataset result = importServiceBean.doImportHarvestedDataset(dataverseRequest, harvestingClient,
+                harvestIdentifier, new DatasetDTO(), sourceUpdateTime);
+
+        // then
+        Assertions.assertThat(result.getHarvestSourceUpdateTime()).isEqualTo(sourceUpdateTime);
     }
 
     private Dataset createDatasetWithInvalidFields() {
