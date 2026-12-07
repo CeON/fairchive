@@ -530,8 +530,12 @@ public class DataverseHeaderFragment implements Serializable {
     public class CreateCollectionOnDemandDialog {
     	
     	public String getDescription() {
-    		return config.getValueForKey(OnRequestCollectionsDialogDescription, 
-    				getStringFromBundle("createCollectionOnDemandDialog.description"));
+    		final String description = config.
+    				getValueForKeyWithPostfix(OnRequestCollectionsDialogDescription, 
+    				session.getLocaleCode());
+    		return description.isEmpty()
+    				? getStringFromBundle("createCollectionOnDemandDialog.description")
+    				: description;
     	}
     	
     	public String create() {

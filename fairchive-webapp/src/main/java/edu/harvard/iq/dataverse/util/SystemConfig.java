@@ -375,6 +375,11 @@ public class SystemConfig {
     public String getValueForKey(final Key key, final String defaultValue) {
     	return this.settings.getValueForKey(key, defaultValue);
     }
+    
+    public String getValueForKeyWithPostfix(final Key key, final String postfix) {
+        return this.settings.getValueForKeyWithPostfix(key, postfix);
+    }
+    
     public boolean isTrueForKey(final Key key) {
         return this.settings.isTrueForKey(key);
     }
