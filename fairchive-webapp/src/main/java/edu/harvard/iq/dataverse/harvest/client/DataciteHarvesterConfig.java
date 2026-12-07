@@ -31,7 +31,7 @@ public class DataciteHarvesterConfig {
      */
     private static final String PAGING_PARAM_PREFIX = "page[";
 
-    static final int DEFAULT_MAX_RECORDS = 1000;
+    static final int DEFAULT_MAX_RECORDS = 100_000;
 
     static final String RESOURCE_TYPE_PARAM = "resource-type-id";
 
@@ -64,17 +64,21 @@ public class DataciteHarvesterConfig {
     }
 
     /**
-     * Upper limit of the records processed from the search &ndash; imported
-     * or failed, both count; {@value #DEFAULT_MAX_RECORDS} when the
-     * configuration sets none, so that a mistaken query cannot import a large
-     * part of DataCite unnoticed.
+     * Largest number of records the search may match: a harvest whose search
+     * matches more fails before importing or removing anything. The search is
+     * never truncated &ndash; a harvest removes every dataset its search no
+     * longer returns, so a truncated search would remove the records beyond
+     * the limit. {@value #DEFAULT_MAX_RECORDS} when the configuration sets
+     * none, so that a mistaken query (DataCite ignores a parameter name it
+     * does not know, which widens the search) cannot import a large part of
+     * DataCite.
      */
     public int getMaxRecords() {
         return Option.of(maxRecords).getOrElse(DEFAULT_MAX_RECORDS);
     }
 
     /**
-     * Upper limit of the records processed from the search as configured:
+     * Largest number of records the search may match, as configured:
      * {@code null} when the configuration sets none, unlike
      * {@link #getMaxRecords()}, which then gives the default.
      */
