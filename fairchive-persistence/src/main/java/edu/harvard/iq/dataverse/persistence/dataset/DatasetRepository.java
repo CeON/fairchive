@@ -135,9 +135,9 @@ public class DatasetRepository extends JpaRepository<Long, Dataset> {
         return this.em.createQuery(
                 "SELECT NEW edu.harvard.iq.dataverse.persistence.dataset.HarvestedDatasetState("
                         + "d.id, d.harvestIdentifier, d.harvestSourceUpdateTime) "
-                        + "FROM Dataset d WHERE d.harvestedFrom.id = :harvestingClientId",
+                        + "FROM Dataset d WHERE d.harvestedFrom.id = :id",
                 HarvestedDatasetState.class)
-                .setParameter("harvestingClientId", harvestingClientId)
+                .setParameter("id", harvestingClientId)
                 .getResultList();
     }
 
