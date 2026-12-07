@@ -6,6 +6,7 @@ import java.util.LinkedHashMap;
 import java.util.Map;
 
 import static java.util.Arrays.asList;
+import static java.util.Collections.emptyList;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.assertj.core.api.Assertions.entry;
@@ -26,7 +27,47 @@ public class DataciteHarvesterConfigFormTest {
         assertThat(form.getQuery()).isEqualTo("creators.affiliation.name:AGH");
         assertThat(form.getAdditionalParams()).isEqualTo("affiliation-country=PL\nclient-id=cern.zenodo");
         assertThat(form.getDois()).isEqualTo("10.5072/ABC\n10.5072/DEF");
+        assertThat(form.getResourceTypes()).containsExactly("dataset", "image");
         assertThat(form.getMaxRecords()).isEqualTo(20);
+    }
+
+    @Test
+    public void constructor__newForm() {
+        // when
+        DataciteHarvesterConfigForm form = new DataciteHarvesterConfigForm();
+
+        // then
+        assertThat(form.getResourceTypes()).containsExactly("dataset");
+    }
+
+    @Test
+    public void constructor__fromConfigWithoutResourceTypes() {
+        // given
+        DataciteHarvesterConfig config = givenConfig();
+        config.setResourceTypes(null);
+
+        // when
+        DataciteHarvesterConfigForm form = new DataciteHarvesterConfigForm(config);
+
+        // then
+        assertThat(form.getResourceTypes()).containsExactly("dataset");
+    }
+
+    @Test
+    public void constructor__fromConfigWithResourceTypeParam() {
+        // given
+        DataciteHarvesterConfig config = givenConfig();
+        config.setResourceTypes(null);
+        Map<String, String> queryParams = new LinkedHashMap<>(config.getQueryParams());
+        queryParams.put("resource-type-id", " Dataset, software,");
+        config.setQueryParams(queryParams);
+
+        // when
+        DataciteHarvesterConfigForm form = new DataciteHarvesterConfigForm(config);
+
+        // then
+        assertThat(form.getResourceTypes()).containsExactly("dataset", "software");
+        assertThat(form.getAdditionalParams()).isEqualTo("affiliation-country=PL\nclient-id=cern.zenodo");
     }
 
     @Test
@@ -53,8 +94,76 @@ public class DataciteHarvesterConfigFormTest {
 
         // then
         assertThat(config.getQueryParams()).containsExactly(entry("query", "publicationYear:2023"));
+        assertThat(config.getResourceTypes()).containsExactly("dataset");
         assertThat(config.getDois()).isEmpty();
         assertThat(config.getConfiguredMaxRecords()).isNull();
+    }
+
+    @Test
+    public void toConfig__resourceTypes() {
+        // given
+        DataciteHarvesterConfigForm form = new DataciteHarvesterConfigForm();
+        form.setQuery("publicationYear:2023");
+        form.setResourceTypes(asList("software", "dataset"));
+
+        // when
+        DataciteHarvesterConfig config = form.toConfig();
+
+        // then
+        assertThat(config.getResourceTypes()).containsExactly("software", "dataset");
+        assertThat(config.getSearchParams()).containsEntry("resource-type-id", "software,dataset");
+    }
+
+    @Test
+    public void toConfig__noResourceType() {
+        // given
+        DataciteHarvesterConfigForm form = new DataciteHarvesterConfigForm();
+        form.setQuery("publicationYear:2023");
+        form.setResourceTypes(emptyList());
+
+        // when & then
+        assertThatThrownBy(form::toConfig)
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessage("At least one resource type must be selected");
+    }
+
+    @Test
+    public void toConfig__noResourceTypeWithoutQuery() {
+        // given
+        DataciteHarvesterConfigForm form = new DataciteHarvesterConfigForm();
+        form.setDois("10.5072/ABC");
+        form.setResourceTypes(emptyList());
+
+        // when
+        DataciteHarvesterConfig config = form.toConfig();
+
+        // then
+        assertThat(config.getDois()).containsExactly("10.5072/ABC");
+    }
+
+    @Test
+    public void toConfig__resourceTypesNotSubmitted() {
+        // given
+        DataciteHarvesterConfigForm form = new DataciteHarvesterConfigForm();
+        form.setQuery("publicationYear:2023");
+        form.setResourceTypes(null);
+
+        // when & then
+        assertThatThrownBy(form::toConfig)
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessage("At least one resource type must be selected");
+    }
+
+    @Test
+    public void toConfig__resourceTypeAmongAdditionalParams() {
+        // given
+        DataciteHarvesterConfigForm form = new DataciteHarvesterConfigForm();
+        form.setAdditionalParams("resource-type-id=software");
+
+        // when & then
+        assertThatThrownBy(form::toConfig)
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessage("The resource types have their own field, they are not an additional parameter");
     }
 
     @Test
@@ -176,6 +285,7 @@ public class DataciteHarvesterConfigFormTest {
         DataciteHarvesterConfig config = new DataciteHarvesterConfig();
         config.setQueryParams(queryParams);
         config.setDois(asList("10.5072/ABC", "10.5072/DEF"));
+        config.setResourceTypes(asList("dataset", "image"));
         config.setMaxRecords(20);
         return config;
     }

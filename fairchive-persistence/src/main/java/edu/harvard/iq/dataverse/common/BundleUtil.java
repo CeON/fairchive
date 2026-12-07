@@ -259,6 +259,7 @@ public class BundleUtil {
 		switch(bundleName) {
 		case DEFAULT_BUNDLE_FILE:
 		case "BuiltInRoles":
+		case "DataciteResourceType":
 		case "MimeTypeDisplay":
 		case "MimeTypeFacets":
 		case "ValidationMessages": return false;

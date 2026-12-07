@@ -29,6 +29,7 @@ import javax.faces.context.Flash;
 import javax.faces.model.SelectItem;
 import java.util.concurrent.Future;
 import java.util.concurrent.CompletableFuture;
+import java.util.List;
 import java.util.Locale;
 
 import static java.util.Arrays.asList;
@@ -36,6 +37,7 @@ import static java.util.Collections.emptyList;
 import static java.util.Collections.singletonList;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.entry;
+import static org.assertj.core.api.Assertions.tuple;
 import static org.mockito.AdditionalAnswers.returnsFirstArg;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
@@ -685,6 +687,35 @@ public class HarvestingClientsPageTest {
     }
 
     @Test
+    public void getResourceTypeSelectItems() {
+        // given
+        mockEnglishFacesContext();
+
+        // when
+        List<SelectItem> items = page.getResourceTypeSelectItems();
+
+        // then
+        assertThat(items).hasSize(34);
+        assertThat(items.get(0).getValue()).isEqualTo("audiovisual");
+        assertThat(items.get(0).getLabel()).isEqualTo("Audiovisual");
+        assertThat(items).extracting(SelectItem::getValue, SelectItem::getLabel)
+                .contains(tuple("dataset", "Dataset"), tuple("book-chapter", "Book Chapter"));
+    }
+
+    @Test
+    public void getResourceTypeSelectItems__polish() {
+        // given
+        mockPolishFacesContext();
+
+        // when
+        List<SelectItem> items = page.getResourceTypeSelectItems();
+
+        // then
+        assertThat(items).extracting(SelectItem::getValue, SelectItem::getLabel)
+                .contains(tuple("dataset", "Zbi\u00f3r danych"), tuple("book", "Ksi\u0105\u017cka"));
+    }
+
+    @Test
     public void displayDataciteConfigStep__dataciteClientInStepTwo() {
         // given
         page.initNewDataciteClient(null);
@@ -1060,6 +1091,11 @@ public class HarvestingClientsPageTest {
         FacesContext facesContext = FacesContextMocker.mockContext();
         when(facesContext.getExternalContext().getRequestLocale()).thenReturn(Locale.ENGLISH);
         return facesContext;
+    }
+
+    private void mockPolishFacesContext() {
+        FacesContext facesContext = FacesContextMocker.mockContext();
+        when(facesContext.getExternalContext().getRequestLocale()).thenReturn(new Locale("pl"));
     }
 
     private void mockEnglishFacesContextWithFlash() {

@@ -1,6 +1,7 @@
 package edu.harvard.iq.dataverse.harvest.client;
 
 import static edu.harvard.iq.dataverse.common.BundleUtil.getStringFromBundle;
+import static edu.harvard.iq.dataverse.common.BundleUtil.getStringFromNonDefaultBundle;
 import static java.util.Collections.emptyList;
 import static java.util.Collections.singletonList;
 import static java.util.stream.Collectors.toList;
@@ -701,6 +702,12 @@ public class HarvestingClientsPage implements java.io.Serializable {
      */
     static final String DOI_ARCHIVE_URL = "https://doi.org";
 
+    /**
+     * Bundle of the display names of the DataCite resource types, keyed by
+     * their identifiers.
+     */
+    private static final String RESOURCE_TYPE_BUNDLE = "DataciteResourceType";
+
     private HarvestType newHarvestType = HarvestType.OAI;
     private DataciteHarvesterConfigForm dataciteConfigForm = new DataciteHarvesterConfigForm();
 
@@ -814,6 +821,17 @@ public class HarvestingClientsPage implements java.io.Serializable {
      */
     public DataciteHarvesterConfigForm getDataciteConfigForm() {
         return dataciteConfigForm;
+    }
+
+    /**
+     * The DataCite resource types the search of a DataCite client can be
+     * limited to, labelled in the user's language, in DataCite's order.
+     */
+    public List<SelectItem> getResourceTypeSelectItems() {
+        return DataciteHarvesterConfig.RESOURCE_TYPES.stream()
+                .map(resourceType -> new SelectItem(resourceType,
+                        getStringFromNonDefaultBundle(resourceType, RESOURCE_TYPE_BUNDLE)))
+                .collect(toList());
     }
 
     public boolean isDryRunInProgress() {
