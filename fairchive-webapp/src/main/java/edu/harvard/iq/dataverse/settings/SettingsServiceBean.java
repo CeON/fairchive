@@ -857,8 +857,18 @@ public class SettingsServiceBean {
          * batch (but only if terms of use is the same for all of the files).
          */
         FillDefaultTermsOfUseUsingExistingFiles,
+        
+        EnableDatasetCloning,
     	
-    	EnableDatasetCloning;
+        /**
+         * If this parameters contains valid alias of a colletion then it is 
+         * possible to add on-demand collections using the page header button/dropdown
+         */
+    	OnRequestCollectionsDefaultParentAlias,
+    	
+    	OnRequestCollectionsDialogDescription;
+    	
+    	
 
         @Override
         public String toString() {

@@ -1,5 +1,6 @@
 package edu.harvard.iq.dataverse;
 
+import static edu.harvard.iq.dataverse.common.BundleUtil.getStringFromBundle;
 import static edu.harvard.iq.dataverse.common.BundleUtil.getStringFromBundleWithLocale;
 import static edu.harvard.iq.dataverse.common.MarkupChecker.sanitizeBasicHTML;
 import static edu.harvard.iq.dataverse.common.MarkupChecker.stripAllTags;
@@ -9,6 +10,7 @@ import static org.apache.commons.lang3.StringUtils.EMPTY;
 import static org.apache.commons.lang3.StringUtils.isEmpty;
 import static org.apache.commons.lang3.StringUtils.isNotEmpty;
 import static org.apache.commons.text.StringEscapeUtils.escapeHtml4;
+import static edu.harvard.iq.dataverse.settings.SettingsServiceBean.Key.OnRequestCollectionsDialogDescription;
 
 import java.io.Serializable;
 import java.io.UnsupportedEncodingException;
@@ -60,6 +62,10 @@ public class DataverseHeaderFragment implements Serializable {
 
     private Long unreadNotificationCount;
     private DvObject currentDvObject;
+    
+    private final CreateCollectionOnDemandDialog  createCollectionOnDemandDialog =
+    		new CreateCollectionOnDemandDialog();
+
 
     // -------------------- CONSTRUCTORS --------------------
 
@@ -89,6 +95,10 @@ public class DataverseHeaderFragment implements Serializable {
     }
 
     // -------------------- GETTERS --------------------
+    
+    public CreateCollectionOnDemandDialog getCreateCollectionOnDemandDialog() {
+    	return this.createCollectionOnDemandDialog;
+    }
 
     public List<Breadcrumb> getBreadcrumbs() {
         return this.breadcrumbs;
@@ -139,16 +149,55 @@ public class DataverseHeaderFragment implements Serializable {
     }
 
     public boolean shouldShowUnconfirmedMailInfoBanner() {
-        return confirmEmailService.hasEffectivelyUnconfirmedMail(session.getUser());
+        return this.confirmEmailService.hasEffectivelyUnconfirmedMail(this.session.getUser());
     }
 
-    public boolean shouldShowAddDatasetButton() {
-        return !config.isReadonlyMode() &&
-                (!session.isUserLoggedIn() 
-                        || !confirmEmailService.hasEffectivelyUnconfirmedMail(session.getUser()));
+    public boolean displayAddDatasetButton() {
+    	if(this.config.isReadonlyMode()) {
+    		return false;
+    	} else if(this.session.isUserLoggedIn()) {
+    		if(hasConfirmedEmail()) {
+    			if(isOnRequestCollectionsDefaultParentAliasValid()) {
+    				return ! canCreateSubDataverse();
+    			} else {
+    				return true;
+    			}
+    		} else {
+    			return false;
+    		}
+    	} else {
+    		return hasConfirmedEmail() && !isOnRequestCollectionsDefaultParentAliasValid();
+    	}
+    }
+    
+    public boolean displayAddDatasetAddCollectionDropDown() {
+    	if(this.config.isReadonlyMode()) {
+    		return false;
+    	} else if(this.session.isUserLoggedIn() && hasConfirmedEmail() ) {
+    		return isOnRequestCollectionsDefaultParentAliasValid()
+    				&& canCreateSubDataverse();
+    	} else {
+    		return isOnRequestCollectionsDefaultParentAliasValid();
+    	}
     }
 
-    public boolean shouldShowLoginRedirect() {
+    private boolean hasConfirmedEmail() {
+    	return !this.confirmEmailService.hasEffectivelyUnconfirmedMail(this.session.getUser());
+    }
+    
+    private boolean isOnRequestCollectionsDefaultParentAliasValid() {
+    	return this.config.onRequestCollectionsEnabled() && 
+    			this.dataverseService.findByAlias(
+    					this.config.getOnRequestCollectionsDefaultParentAlias()).isPresent();
+    }
+    
+    private boolean canCreateSubDataverse() {
+    	return  this.permissionsWrapper.canIssueCreateDataverseCommand(
+    			this.dataverseService.findByAlias(
+				this.config.getOnRequestCollectionsDefaultParentAlias()).get());
+    }
+    
+    public boolean displayLoginRedirect() {
         return !session.isUserLoggedIn();
     }
 
@@ -475,5 +524,28 @@ public class DataverseHeaderFragment implements Serializable {
         public boolean isOpenUrlInNewTab() {
             return this.openUrlInNewTab;
         }
+    }
+    
+    //--------------------------------------------------------------------------
+    public class CreateCollectionOnDemandDialog {
+    	
+    	public String getDescription() {
+    		final String description = config.
+    				getValueForKeyWithPostfix(OnRequestCollectionsDialogDescription, 
+    				session.getLocaleCode());
+    		return description.isEmpty()
+    				? getStringFromBundle("createCollectionOnDemandDialog.description")
+    				: description;
+    	}
+    	
+    	public String create() {
+    		final String alias = config.getOnRequestCollectionsDefaultParentAlias();
+    		final Long ownerId = dataverseService.findByAlias(alias).
+    				orElseThrow(() -> new RuntimeException("Dataverse with alias '" + alias + "' not found.")).
+    				getId();
+    		
+    		return "/createEditDataverse.xhtml?faces-redirect=true&ownerId=" 
+    			+ ownerId + "&dataverseOwnerAlias=" + alias;
+    	}
     }
 }
