@@ -5,6 +5,7 @@ import org.junit.jupiter.api.Test;
 import java.util.List;
 import java.util.Map;
 
+import static java.util.Arrays.asList;
 import static java.util.Collections.singletonList;
 import static java.util.Collections.singletonMap;
 import static org.assertj.core.api.Assertions.assertThat;
@@ -66,6 +67,7 @@ public class DataciteHarvesterConfigTest {
         DataciteHarvesterConfig config = new DataciteHarvesterConfig();
         config.setDois(singletonList("10.5072/a"));
         config.setQueryParams(singletonMap("affiliation-country", "PL"));
+        config.setResourceTypes(asList("dataset", "software"));
         config.setMaxRecords(5);
 
         // when
@@ -75,7 +77,20 @@ public class DataciteHarvesterConfigTest {
         DataciteHarvesterConfig readBack = DataciteHarvesterConfig.fromJson(json);
         assertThat(readBack.getDois()).containsExactly("10.5072/a");
         assertThat(readBack.getQueryParams()).containsExactly(entry("affiliation-country", "PL"));
+        assertThat(readBack.getResourceTypes()).containsExactly("dataset", "software");
         assertThat(readBack.getMaxRecords()).isEqualTo(5);
+    }
+
+    @Test
+    public void getResourceTypes__datasetByDefault() {
+        // given
+        DataciteHarvesterConfig config = parse("{ \"queryParams\": { \"query\": \"AGH\" } }");
+
+        // when
+        List<String> resourceTypes = config.getResourceTypes();
+
+        // then
+        assertThat(resourceTypes).containsExactly("dataset");
     }
 
     @Test
@@ -230,6 +245,74 @@ public class DataciteHarvesterConfigTest {
                 .containsEntry("resource-type-id", "dataset")
                 .hasSize(2);
         assertThat(config.getQueryParams()).hasSize(1);
+    }
+
+    @Test
+    public void getSearchParams__resourceTypes() {
+        // given
+        DataciteHarvesterConfig config = parse(
+                "{ \"queryParams\": { \"query\": \"AGH\" }, \"resourceTypes\": [ \"dataset\", \"software\" ] }");
+
+        // when
+        Map<String, String> searchParams = config.getSearchParams();
+
+        // then
+        assertThat(searchParams).containsExactly(entry("query", "AGH"), entry("resource-type-id", "dataset,software"));
+        assertThat(config.getQueryParams()).hasSize(1);
+    }
+
+    @Test
+    public void validate__resourceTypes() {
+        // given
+        DataciteHarvesterConfig config = parse(
+                "{ \"queryParams\": { \"query\": \"AGH\" }, \"resourceTypes\": [ \"dataset\", \"other\" ] }");
+
+        // when & then
+        assertThatCode(config::validate).doesNotThrowAnyException();
+    }
+
+    @Test
+    public void validate__noResourceType() {
+        // given
+        DataciteHarvesterConfig config = parse("{ \"queryParams\": { \"query\": \"AGH\" }, \"resourceTypes\": [] }");
+
+        // when & then
+        assertThatThrownBy(config::validate)
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessage("At least one resource type must be selected");
+    }
+
+    @Test
+    public void validate__noResourceTypeWithoutSearch() {
+        // given
+        DataciteHarvesterConfig config = parse("{ \"dois\": [ \"10.5072/a\" ], \"resourceTypes\": [] }");
+
+        // when & then
+        assertThatCode(config::validate).doesNotThrowAnyException();
+    }
+
+    @Test
+    public void validate__unknownResourceType() {
+        // given
+        DataciteHarvesterConfig config = parse(
+                "{ \"queryParams\": { \"query\": \"AGH\" }, \"resourceTypes\": [ \"dataset\", \"Software\" ] }");
+
+        // when & then
+        assertThatThrownBy(config::validate)
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessage("Unknown DataCite resource type: Software");
+    }
+
+    @Test
+    public void validate__resourceTypesAndResourceTypeParam() {
+        // given
+        DataciteHarvesterConfig config = parse("{ \"queryParams\": { \"resource-type-id\": \"software\" },"
+                + " \"resourceTypes\": [ \"dataset\" ] }");
+
+        // when & then
+        assertThatThrownBy(config::validate)
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessage("Resource types given both as resourceTypes and as the resource-type-id query parameter");
     }
 
     @Test

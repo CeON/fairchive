@@ -9,8 +9,10 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
+import static java.util.Arrays.asList;
 import static java.util.Collections.emptyList;
 import static java.util.Collections.emptyMap;
+import static java.util.Collections.singletonList;
 import static java.util.stream.Collectors.toList;
 import static org.apache.commons.lang3.StringUtils.isBlank;
 
@@ -37,9 +39,26 @@ public class DataciteHarvesterConfig {
 
     static final String DEFAULT_RESOURCE_TYPE = "dataset";
 
+    /**
+     * Identifiers of the DataCite {@code resourceTypeGeneral} values, as
+     * the {@value #RESOURCE_TYPE_PARAM} parameter of {@code GET /dois}
+     * takes them.
+     */
+    public static final List<String> RESOURCE_TYPES = asList(
+            "audiovisual", "award", "book", "book-chapter", "collection", "computational-notebook",
+            "conference-paper", "conference-proceeding", "data-paper", "dataset", "dissertation", "event",
+            "image", "instrument", "interactive-resource", "journal", "journal-article", "model",
+            "output-management-plan", "peer-review", "physical-object", "poster", "preprint", "presentation",
+            "project", "report", "service", "software", "sound", "standard", "study-registration", "text",
+            "workflow", "other");
+
+    static final String RESOURCE_TYPE_SEPARATOR = ",";
+
     private List<String> dois;
 
     private Map<String, String> queryParams;
+
+    private List<String> resourceTypes;
 
     private Integer maxRecords;
 
@@ -61,6 +80,17 @@ public class DataciteHarvesterConfig {
      */
     public Map<String, String> getQueryParams() {
         return Option.of(queryParams).getOrElse(emptyMap());
+    }
+
+    /**
+     * Resource types the search is limited to, a record matching any of
+     * them; {@value #DEFAULT_RESOURCE_TYPE} alone when the configuration
+     * sets none. They limit only the search, never the listed DOIs.
+     *
+     * @see #getSearchParams()
+     */
+    public List<String> getResourceTypes() {
+        return resourceTypes == null ? singletonList(DEFAULT_RESOURCE_TYPE) : resourceTypes;
     }
 
     /**
@@ -124,21 +154,29 @@ public class DataciteHarvesterConfig {
 
     /**
      * The parameters actually sent to the DataCite search: the
-     * {@link #getQueryParams() query parameters}, limited to datasets
-     * ({@code resource-type-id=dataset}) unless they name a resource type
-     * themselves.
+     * {@link #getQueryParams() query parameters}, limited to the
+     * {@link #getResourceTypes() resource types}
+     * ({@code resource-type-id=dataset,software}) unless they name a
+     * resource type themselves, as configurations written before the
+     * resource types had their own field may.
      */
     public Map<String, String> getSearchParams() {
         Map<String, String> searchParams = new LinkedHashMap<>(getQueryParams());
-        searchParams.putIfAbsent(RESOURCE_TYPE_PARAM, DEFAULT_RESOURCE_TYPE);
+        searchParams.putIfAbsent(RESOURCE_TYPE_PARAM, String.join(RESOURCE_TYPE_SEPARATOR, getResourceTypes()));
         return searchParams;
     }
 
     /**
      * Rejects a configuration that lists neither DOIs nor a search, a DOI
      * without a slash, a paging parameter (the harvester pages itself), a
-     * blank search value, and a {@code maxRecords} below 1 or given without a
-     * search (it limits only the search, never the listed DOIs). Parameter
+     * blank search value, a {@code maxRecords} below 1 or given without a
+     * search (it limits only the search, never the listed DOIs), and, when
+     * there is a search, an empty or unknown resource type list (DataCite
+     * matches nothing for an unknown type, so a harvest would remove every
+     * dataset of the client) and resource types given both in their own
+     * field and as the {@value #RESOURCE_TYPE_PARAM} parameter. Resource
+     * types are not checked without a search: they limit only the search,
+     * never the listed DOIs. Parameter
      * names are not checked otherwise: note that DataCite silently ignores a
      * name it does not know.
      *
@@ -166,12 +204,35 @@ public class DataciteHarvesterConfig {
                 throw new IllegalArgumentException("maxRecords applies only to queryParams, which are missing");
             }
         }
+        validateResourceTypes();
     }
 
     // -------------------- PRIVATE --------------------
 
     private boolean hasNothingToHarvest() {
         return getDois().isEmpty() && getQueryParams().isEmpty();
+    }
+
+    private boolean limitsNoSearch() {
+        return resourceTypes == null || getQueryParams().isEmpty();
+    }
+
+    private void validateResourceTypes() {
+        if (limitsNoSearch()) {
+            return;
+        }
+        if (resourceTypes.isEmpty()) {
+            throw new IllegalArgumentException("At least one resource type must be selected");
+        }
+        for (String resourceType : resourceTypes) {
+            if (!RESOURCE_TYPES.contains(resourceType)) {
+                throw new IllegalArgumentException("Unknown DataCite resource type: " + resourceType);
+            }
+        }
+        if (getQueryParams().containsKey(RESOURCE_TYPE_PARAM)) {
+            throw new IllegalArgumentException("Resource types given both as resourceTypes and as the "
+                    + RESOURCE_TYPE_PARAM + " query parameter");
+        }
     }
 
     // -------------------- SETTERS --------------------
@@ -182,6 +243,10 @@ public class DataciteHarvesterConfig {
 
     public void setQueryParams(Map<String, String> queryParams) {
         this.queryParams = queryParams;
+    }
+
+    public void setResourceTypes(List<String> resourceTypes) {
+        this.resourceTypes = resourceTypes;
     }
 
     public void setMaxRecords(Integer maxRecords) {
