@@ -103,6 +103,10 @@ public class DataversePage {
 				|| this.permissionsWrapper.canIssuePublishDataverseCommand(this.dataverse);
 	}
 	
+    public boolean displayMoveButton() {
+    	return this.session.isSuperUserLoggedIn() && this.dataverse.isNotRoot();
+    }
+	
 	public boolean displayPublishButton() {
 		return this.permissionsWrapper.canIssuePublishDataverseCommand(this.dataverse) &&
 				!this.dataverse.isReleased();
