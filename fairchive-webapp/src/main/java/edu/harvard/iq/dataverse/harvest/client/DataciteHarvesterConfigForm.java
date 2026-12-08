@@ -1,13 +1,12 @@
 package edu.harvard.iq.dataverse.harvest.client;
 
-import io.vavr.control.Option;
-
 import java.io.Serializable;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Optional;
 import java.util.regex.Pattern;
 import java.util.stream.Stream;
 
@@ -71,9 +70,9 @@ public class DataciteHarvesterConfigForm implements Serializable {
      */
     public DataciteHarvesterConfigForm(DataciteHarvesterConfig config) {
         this.query = config.getQueryParams().get(QUERY_PARAM);
-        this.resourceTypes = Option.of(config.getQueryParams().get(RESOURCE_TYPE_PARAM))
+        this.resourceTypes = Optional.ofNullable(config.getQueryParams().get(RESOURCE_TYPE_PARAM))
                 .map(DataciteHarvesterConfigForm::splitResourceTypes)
-                .getOrElse(() -> new ArrayList<>(config.getResourceTypes()));
+                .orElseGet(() -> new ArrayList<>(config.getResourceTypes()));
         this.additionalParams = config.getQueryParams().entrySet().stream()
                 .filter(param -> !hasOwnField(param.getKey()))
                 .map(param -> param.getKey() + PARAM_SEPARATOR + param.getValue())
@@ -142,7 +141,7 @@ public class DataciteHarvesterConfigForm implements Serializable {
 
         DataciteHarvesterConfig config = new DataciteHarvesterConfig();
         config.setQueryParams(queryParams);
-        config.setResourceTypes(Option.of(resourceTypes).getOrElse(emptyList()));
+        config.setResourceTypes(resourceTypes == null ? emptyList() : resourceTypes);
         config.setDois(nonBlankLines(dois)
                 .map(doi -> DOI_PREFIX.matcher(doi).replaceFirst(""))
                 .collect(toList()));

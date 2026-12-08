@@ -498,8 +498,11 @@
                                     <div class="col-sm-8">
                                         <p:selectCheckboxMenu id="dataciteResourceTypes"
                                                               value="#{harvestingClientsPage.dataciteConfigForm.resourceTypes}"
-                                                              style="width: 100%" panelStyleClass="without-select-all"
-                                                              multiple="true" filter="true" filterMatchMode="contains">
+                                                              style="width: 100%"
+                                                              panelStyleClass="without-select-all"
+                                                              multiple="true"
+                                                              filter="true"
+                                                              filterMatchMode="contains">
                                             <f:selectItems value="#{harvestingClientsPage.resourceTypeSelectItems}"/>
                                         </p:selectCheckboxMenu>
                                         <p class="help-block">#{bundle['harvestclients.newClientDialog.datacite.resourceTypes.helptext']}</p>

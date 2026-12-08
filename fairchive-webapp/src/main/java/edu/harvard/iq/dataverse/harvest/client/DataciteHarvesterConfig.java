@@ -90,7 +90,7 @@ public class DataciteHarvesterConfig {
      * @see #getSearchParams()
      */
     public List<String> getResourceTypes() {
-        return Option.of(resourceTypes).getOrElse(singletonList(DEFAULT_RESOURCE_TYPE));
+        return resourceTypes == null ? singletonList(DEFAULT_RESOURCE_TYPE) : resourceTypes;
     }
 
     /**
