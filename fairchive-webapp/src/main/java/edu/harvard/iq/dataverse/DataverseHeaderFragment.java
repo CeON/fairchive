@@ -361,6 +361,13 @@ public class DataverseHeaderFragment implements Serializable {
     	    			dataverse.isNew() ? dataverse.getOwner() : dataverse);
     }
     
+    public boolean displayInReview() {
+    	final Dataverse dataverse = getDataverse();
+    	return dataverse.isInReview() &&
+    			this.permissionsWrapper.canViewUnpublishedDataverse(
+    	    			dataverse.isNew() ? dataverse.getOwner() : dataverse);
+    }
+    
     public boolean isNewDataverse() {
     	final Dataverse dataverse = getDataverse();
     	return dataverse == null || dataverse.isNew();
