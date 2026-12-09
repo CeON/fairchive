@@ -9,7 +9,6 @@ import java.util.List;
 @SuppressWarnings("serial")
 public class MoveException extends IllegalCommandException {
 
-
     private List<AdditionalMoveStatus> details = new ArrayList<>();
 
     public MoveException(String message, Command<?> aCommand, AdditionalMoveStatus detail) {
@@ -25,6 +24,4 @@ public class MoveException extends IllegalCommandException {
     public List<AdditionalMoveStatus> getDetails() {
         return details;
     }
-    
-    
 }

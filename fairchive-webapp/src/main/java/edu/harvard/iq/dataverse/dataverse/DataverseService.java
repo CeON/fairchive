@@ -1,6 +1,17 @@
 package edu.harvard.iq.dataverse.dataverse;
 
+import java.util.Collection;
+import java.util.List;
+import java.util.logging.Level;
+import java.util.logging.Logger;
+
+import javax.ejb.Stateless;
+import javax.inject.Inject;
+
+import org.primefaces.model.DualListModel;
+
 import com.google.common.collect.Lists;
+
 import edu.harvard.iq.dataverse.DataverseRequestServiceBean;
 import edu.harvard.iq.dataverse.DataverseSession;
 import edu.harvard.iq.dataverse.EjbDataverseEngine;
@@ -9,6 +20,7 @@ import edu.harvard.iq.dataverse.engine.command.Command;
 import edu.harvard.iq.dataverse.engine.command.exception.CommandException;
 import edu.harvard.iq.dataverse.engine.command.impl.CreateDataverseCommand;
 import edu.harvard.iq.dataverse.engine.command.impl.DeleteDataverseCommand;
+import edu.harvard.iq.dataverse.engine.command.impl.MoveDataverseCommand;
 import edu.harvard.iq.dataverse.engine.command.impl.PublishDataverseCommand;
 import edu.harvard.iq.dataverse.engine.command.impl.UpdateDataverseCommand;
 import edu.harvard.iq.dataverse.error.DataverseError;
@@ -20,14 +32,6 @@ import edu.harvard.iq.dataverse.persistence.dataverse.DataverseFieldTypeInputLev
 import edu.harvard.iq.dataverse.persistence.user.AuthenticatedUser;
 import edu.harvard.iq.dataverse.persistence.user.NotificationType;
 import io.vavr.control.Either;
-import org.primefaces.model.DualListModel;
-
-import javax.ejb.Stateless;
-import javax.inject.Inject;
-import java.util.Collection;
-import java.util.List;
-import java.util.logging.Level;
-import java.util.logging.Logger;
 
 @Stateless
 public class DataverseService {
@@ -117,6 +121,12 @@ public class DataverseService {
 
     public void deleteDataverse(Dataverse dataverseToDelete){
         commandEngine.submit(new DeleteDataverseCommand(dvRequestService.getDataverseRequest(), dataverseToDelete));
+    }
+    
+    public void move(final Dataverse dataverse, final Dataverse target, 
+    		final boolean force) {
+        this.commandEngine.submit(new MoveDataverseCommand(
+        		this.dvRequestService.getDataverseRequest(), dataverse, target, force));
     }
 
 }

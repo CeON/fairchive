@@ -110,7 +110,17 @@
                         <!-- Edit/Publish Button Group -->
                         <div class="btn-group" 
                              jsf:rendered="#{DataversePage.displayEditPublishButtons()}">
-                            <!-- Publish Button -->
+                            <!--  move button -->
+                            <p:commandLink type="button"
+                                           styleClass="btn btn-default btn-access #{conditionallyDisable}"
+                                           actionListener="#{MoveDataverseDialog.setDataverse(DataversePage.dataverse)}"
+                                           onclick="primeFacesShowModal('moveDataverseDialog', this)"
+                                           rendered="#{DataversePage.displayMoveButton()}"
+                                           ajax="true"
+                                           process="@this"
+                                           update="@none">
+                                <span class="glyphicon glyphicon glyphicon-transfer"/>#{bundle['move']}
+                            </p:commandLink>
                            <!-- Publish Button -->
                             <button jsf:rendered="#{DataversePage.displayPublishButton()}"
                                     type="button" 
@@ -588,6 +598,11 @@
                     </div>
                 </ui:fragment>
             </p:dialog>
+            
+            <ui:include src="moveDataverseDialog.xhtml">
+                <ui:param name="dialog" value="#{MoveDataverseDialog}" />
+                <ui:param name="widgetVar" value="moveDataverseDialog" />
+            </ui:include>
             
             <script type="text/javascript">
                 //<![CDATA[

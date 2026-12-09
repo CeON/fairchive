@@ -1,5 +1,15 @@
 package edu.harvard.iq.dataverse.engine.command.impl;
 
+import static java.lang.System.currentTimeMillis;
+import static java.util.Collections.singleton;
+import static org.slf4j.LoggerFactory.getLogger;
+
+import java.util.ArrayList;
+import java.util.List;
+
+import org.apache.commons.collections4.CollectionUtils;
+import org.slf4j.Logger;
+
 import edu.harvard.iq.dataverse.engine.command.AbstractVoidCommand;
 import edu.harvard.iq.dataverse.engine.command.CommandContext;
 import edu.harvard.iq.dataverse.engine.command.DataverseRequest;
@@ -19,12 +29,6 @@ import edu.harvard.iq.dataverse.persistence.dataverse.link.DataverseLinkingDatav
 import edu.harvard.iq.dataverse.persistence.guestbook.Guestbook;
 import edu.harvard.iq.dataverse.persistence.user.AuthenticatedUser;
 import edu.harvard.iq.dataverse.persistence.user.Permission;
-import org.apache.commons.collections4.CollectionUtils;
-
-import java.util.ArrayList;
-import java.util.Collections;
-import java.util.List;
-import java.util.logging.Logger;
 
 /**
  * A command to move a {@link Dataverse} between two {@link Dataverse}s.
@@ -43,14 +47,17 @@ import java.util.logging.Logger;
         @RequiredPermissions(dataverseName = "destination", value = Permission.AddDataverse)
 })
 public class MoveDataverseCommand extends AbstractVoidCommand {
-    private static final Logger logger = Logger.getLogger(MoveDataverseCommand.class.getName());
+	
+    private static final Logger logger = getLogger(MoveDataverseCommand.class);
     final Dataverse moved;
     final Dataverse destination;
     final boolean force;
 
-    public MoveDataverseCommand(DataverseRequest aRequest, Dataverse moved, 
-            Dataverse destination, boolean force) {
-        super(aRequest, dv("moved", moved),
+    public MoveDataverseCommand(final DataverseRequest request, 
+    		final Dataverse moved,  final Dataverse destination, 
+    		final boolean force) {
+    	
+        super(request, dv("moved", moved),
               dv("source", moved.getOwner()),
               dv("destination", destination));
         this.moved = moved;
@@ -59,8 +66,8 @@ public class MoveDataverseCommand extends AbstractVoidCommand {
     }
 
     @Override
-    public void executeImpl(CommandContext ctxt)  {
-        long moveDvStart = System.currentTimeMillis();
+    public void executeImpl(final CommandContext context)  {
+        long moveDvStart = currentTimeMillis();
         logger.info("Starting dataverse move...");
         boolean removeGuestbook = false, removeTemplate = false, 
                 removeFeatDv = false, removeMetadataBlock = false, 
@@ -69,7 +76,7 @@ public class MoveDataverseCommand extends AbstractVoidCommand {
         // first check if user is a superuser
         if ((!(getUser() instanceof AuthenticatedUser) || !getUser().isSuperuser())) {
             throw new PermissionException("Move Dataset can only be called by superusers.",
-                                          this, Collections.singleton(Permission.DeleteDataverse), moved);
+                                          this, singleton(Permission.DeleteDataverse), moved);
         }
 
         // validate the move makes sense
@@ -94,13 +101,13 @@ public class MoveDataverseCommand extends AbstractVoidCommand {
 
         logger.info("Getting dataset children of dataverse...");
         List<Dataset> datasetChildren = new ArrayList<>();
-        List<Long> datasetChildrenIds = ctxt.dataverses().findAllDataverseDatasetChildren(moved.getId());
-        datasetChildrenIds.forEach((dsId) -> datasetChildren.add(ctxt.datasetService().find(dsId)));
+        List<Long> datasetChildrenIds = context.dataverses().findAllDataverseDatasetChildren(moved.getId());
+        datasetChildrenIds.forEach((dsId) -> datasetChildren.add(context.datasetService().find(dsId)));
 
         logger.info("Getting dataverse children of dataverse...");
         List<Dataverse> dataverseChildren = new ArrayList<>();
-        List<Long> dataverseChildrenIds = ctxt.dataverses().findAllDataverseDataverseChildren(moved.getId());
-        dataverseChildrenIds.forEach((dvId) -> dataverseChildren.add(ctxt.dataverses().find(dvId)));
+        List<Long> dataverseChildrenIds = context.dataverses().findAllDataverseDataverseChildren(moved.getId());
+        dataverseChildrenIds.forEach((dvId) -> dataverseChildren.add(context.dataverses().find(dvId)));
 
         dataverseChildren.add(moved); // include the root of the children
 
@@ -137,7 +144,7 @@ public class MoveDataverseCommand extends AbstractVoidCommand {
                         removeFeatDv = true;
                         break;
                     }
-                    ctxt.featuredDataverses().delete(dfdv);
+                    context.featuredDataverses().delete(dfdv);
                 }
             }
         }
@@ -194,7 +201,7 @@ public class MoveDataverseCommand extends AbstractVoidCommand {
                     // because technically only custom metadata blocks have owners
                     final Dataverse mbOwner = (mb.getOwner() != null) 
                             ? mb.getOwner() 
-                            : ctxt.dataverses().findRootDataverse();
+                            : context.dataverses().findRootDataverse();
                     if (!mbParentsToCheck.contains(mbOwner)) {
                         if (!force) {
                             removeMetadataBlock = true;
@@ -248,7 +255,7 @@ public class MoveDataverseCommand extends AbstractVoidCommand {
                         break;
                     }
                     boolean index = false;
-                    ctxt.engine().submit(new DeleteDataverseLinkingDataverseCommand(getRequest(), dvld.getDataverse(), dvld, index));
+                    context.engine().submit(new DeleteDataverseLinkingDataverseCommand(getRequest(), dvld.getDataverse(), dvld, index));
                     (dvld.getDataverse()).getDataverseLinkingDataverses().remove(dvld);
                 }
             }
@@ -265,7 +272,7 @@ public class MoveDataverseCommand extends AbstractVoidCommand {
                         break;
                     }
                     boolean index = false;
-                    ctxt.engine().submit(new DeleteDatasetLinkingDataverseCommand(getRequest(), dsld.getDataset(), dsld, index));
+                    context.engine().submit(new DeleteDatasetLinkingDataverseCommand(getRequest(), dsld.getDataset(), dsld, index));
                     (dsld.getDataset()).getDatasetLinkingDataverses().remove(dsld);
                 }
             }
@@ -303,18 +310,18 @@ public class MoveDataverseCommand extends AbstractVoidCommand {
         }
         // OK, move
         moved.setOwner(destination);
-        ctxt.dataverses().save(moved);
+        context.dataverses().save(moved);
 
-        long moveDvEnd = System.currentTimeMillis();
+        long moveDvEnd = currentTimeMillis();
         logger.info("Dataverse move took " + (moveDvEnd - moveDvStart) + " milliseconds");
 
-        ctxt.indexBatch().indexDataverseRecursively(moved);
+        context.indexBatch().indexDataverseRecursively(moved);
 
         //Reindex datasets linked to moved dv
         if (moved.getDatasetLinkingDataverses() != null && !moved.getDatasetLinkingDataverses().isEmpty()) {
             for (DatasetLinkingDataverse dld : moved.getDatasetLinkingDataverses()) {
-                Dataset linkedDS = ctxt.datasetService().find(dld.getDataset().getId());
-                ctxt.index().indexDataset(linkedDS, true);
+                Dataset linkedDS = context.datasetService().find(dld.getDataset().getId());
+                context.index().indexDataset(linkedDS, true);
             }
         }
     }
