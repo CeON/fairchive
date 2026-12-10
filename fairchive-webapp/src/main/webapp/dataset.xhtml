@@ -316,19 +316,20 @@
 
                                 <div class="btn-group" role="group">
                                     <!-- Edit/Publish Button Group -->
+                                    <!--  move button -->
+                                    <p:commandLink type="button"
+                                                   styleClass="btn btn-default btn-access #{conditionallyDisable}"
+                                                   actionListener="#{MoveDatasetDialog.setDataset(DatasetPage.dataset)}"
+                                                   onclick="primeFacesShowModal('moveDatasetDialog', this)"
+                                                   rendered="#{DatasetPage.displayMoveButton()}"
+                                                   ajax="true"
+                                                   process="@this"
+                                                   update="@none">
+                                        <span class="glyphicon glyphicon glyphicon-transfer"/>#{bundle['move']}
+                                    </p:commandLink>
                                     <!-- Publish/Submit for Review/Return to Author Button Group -->
                                     <ui:fragment rendered="#{DatasetPage.displayPublishSubmitButtonGroup()}">
-                                        <!--  move button -->
-                                        <p:commandLink type="button"
-                                                       styleClass="btn btn-default btn-access #{conditionallyDisable}"
-                                                       actionListener="#{MoveDatasetDialog.setDataset(DatasetPage.dataset)}"
-                                                       onclick="primeFacesShowModal('moveDatasetDialog', this)"
-                                                       rendered="#{DatasetPage.displayMoveButton()}"
-                                                       ajax="true"
-                                                       process="@this"
-                                                       update="@none">
-                                            <span class="glyphicon glyphicon glyphicon-transfer"/>#{bundle['move']}
-                                        </p:commandLink>
+                                        
                                         <!-- Publish Buttons -->
                                         <p:commandLink type="button"
                                                        styleClass="btn btn-default btn-access #{conditionallyDisable}"
