@@ -10,8 +10,19 @@ function initDvJS() {
 
     const MAX_ZOOM = 19;
     // Fitting the map to a single point or a small area would zoom in so far that nothing around the
-    // shape is shown; the initial view stops here so that it gives the place a geographical context.
-    const MAX_FIT_ZOOM = 11;
+    // shape is shown; the initial view stops at the zoom configured by :MapMaxFitZoom so that it gives
+    // the place a geographical context. This one applies when the page does not provide it.
+    const DEFAULT_MAX_FIT_ZOOM = 13;
+    // A shape drawn smaller than this (in pixels) at the current zoom collapses into a dot that is easy
+    // to miss, so a ring of a fixed size is drawn around it until the user zooms in far enough.
+    const SMALL_SHAPE_PX = 10;
+    const SMALL_SHAPE_RING = {
+      radius: 8,
+      weight: 3,
+      color: '#3388ff',
+      fillOpacity: 0.2,
+      interactive: false
+    };
     var bounds = [
       [-90, -180], // Southwest corner (near Antarctica)
       [80, 180]    // Northeast corner (near the Arctic)
@@ -102,6 +113,33 @@ function initDvJS() {
 
     // MetadataView – methods & data for Dataset/Metadata tab
 
+    // Only read-only maps get the ring: in edit forms every shape is editable, and its vertex handles
+    // already keep even a tiny area visible.
+    function watchSmallShapes(data) {
+      data.smallShapeLayer = L.layerGroup().addTo(data.leafMap);
+      data.leafMap.on('zoomend', function () {
+        markSmallShapes(data);
+      });
+    }
+
+    function markSmallShapes(data) {
+      if (!data.smallShapeLayer) {
+        return;
+      }
+      data.smallShapeLayer.clearLayers();
+      const map = data.leafMap;
+      data.polygonLayer.eachLayer(function (shape) {
+        if (shape.getBounds && isDrawnTooSmall(map, shape.getBounds())) {
+          L.circleMarker(shape.getBounds().getCenter(), SMALL_SHAPE_RING).addTo(data.smallShapeLayer);
+        }
+      });
+    }
+
+    function isDrawnTooSmall(map, bounds) {
+      const size = map.project(bounds.getNorthEast()).subtract(map.project(bounds.getSouthWest()));
+      return Math.max(Math.abs(size.x), Math.abs(size.y)) < SMALL_SHAPE_PX;
+    }
+
     // Draw map with geobox rectangle (must be called only when the target div is visible!)
     function initializeMapInMetadataView(key, data) {
       data.leafMap = L.map(key, READ_ONLY_INIT_MAP_OPTS);
@@ -109,6 +147,7 @@ function initDvJS() {
       leafMap.invalidateSize();
 
       data.polygonLayer = L.layerGroup().addTo(leafMap);
+      watchSmallShapes(data);
       updateMapCoordinates(data, data.values[TEXT_AREA_COORDINATES]) 
       if (document.getElementById(key).getAttribute('data-tile-type') == 'raster') {
         L.tileLayer(TILE_LAYER_URL, 
@@ -157,7 +196,15 @@ function initDvJS() {
     
     function centerMap(data, bounds) {
       let extendedBounds = bounds.pad(0.1);
-      data.leafMap.fitBounds(extendedBounds, { maxZoom: MAX_FIT_ZOOM });
+      data.leafMap.fitBounds(extendedBounds, { maxZoom: maxFitZoom(data.leafMap) });
+    }
+
+    function maxFitZoom(map) {
+      const zoom = parseInt(map.getContainer().getAttribute('data-max-fit-zoom'), 10);
+      if (isNaN(zoom)) {
+        return DEFAULT_MAX_FIT_ZOOM;
+      }
+      return Math.min(Math.max(zoom, map.getMinZoom()), MAX_ZOOM);
     }
 
     function initializeMapInView(key, data) {
@@ -543,6 +590,7 @@ function initDvJS() {
 
       const bounds = L.latLngBounds(cords);
       centerMap(data, bounds);
+      markSmallShapes(data);
     }
 
     // use html <template> with possibility to replace values from data

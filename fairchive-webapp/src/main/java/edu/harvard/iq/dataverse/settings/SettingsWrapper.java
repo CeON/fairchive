@@ -20,6 +20,7 @@ import static edu.harvard.iq.dataverse.settings.SettingsServiceBean.Key.DropboxK
 import static edu.harvard.iq.dataverse.settings.SettingsServiceBean.Key.ExpandAllAdvancedSearchBlocks;
 import static edu.harvard.iq.dataverse.settings.SettingsServiceBean.Key.FooterAdditionalUrl;
 import static edu.harvard.iq.dataverse.settings.SettingsServiceBean.Key.Languages;
+import static edu.harvard.iq.dataverse.settings.SettingsServiceBean.Key.MapMaxFitZoom;
 import static edu.harvard.iq.dataverse.settings.SettingsServiceBean.Key.MapTileType;
 import static edu.harvard.iq.dataverse.settings.SettingsServiceBean.Key.MapTileApiKey;
 import static edu.harvard.iq.dataverse.settings.SettingsServiceBean.Key.MetricsUrl;
@@ -41,6 +42,8 @@ import static org.apache.commons.lang3.StringUtils.isEmpty;
 @ViewScoped
 @Named
 public class SettingsWrapper implements java.io.Serializable {
+
+    private static final int DEFAULT_MAP_MAX_FIT_ZOOM = 13;
 
     @Inject
     SettingsServiceBean settingService;
@@ -81,6 +84,10 @@ public class SettingsWrapper implements java.io.Serializable {
     
     public String getMapTileApiKey() {
     	return this.settingService.getValueForKey(MapTileApiKey);
+    }
+
+    public int getMapMaxFitZoom() {
+        return settingService.getValueForKeyAsInt(MapMaxFitZoom, DEFAULT_MAP_MAX_FIT_ZOOM);
     }
 
     public boolean isRsyncUpload() {

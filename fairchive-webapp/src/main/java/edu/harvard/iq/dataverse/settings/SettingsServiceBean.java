@@ -841,6 +841,12 @@ public class SettingsServiceBean {
         MapTileApiKey,
 
         /**
+         * The highest zoom a map fits to when it opens on a point or a small area (13 by default).
+         * A lower value shows more of the surroundings, a higher one makes a small area easier to see.
+         */
+        MapMaxFitZoom,
+
+        /**
          * Whether to allow replacing files with the same name but different
          * content. If set to {@code true}, uploading a file with the same name
          * and different content will trigger a message on the file edit view,
