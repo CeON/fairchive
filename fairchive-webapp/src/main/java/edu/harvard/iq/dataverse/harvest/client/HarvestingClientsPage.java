@@ -2,11 +2,13 @@ package edu.harvard.iq.dataverse.harvest.client;
 
 import static edu.harvard.iq.dataverse.common.BundleUtil.getStringFromBundle;
 import static edu.harvard.iq.dataverse.common.BundleUtil.getStringFromNonDefaultBundle;
+import static edu.harvard.iq.dataverse.settings.SettingsServiceBean.Key.DoiDataCiteRestApiUrl;
 import static java.util.Collections.emptyList;
 import static java.util.Collections.singletonList;
 import static java.util.stream.Collectors.toList;
 import static java.util.logging.Level.WARNING;
 import static org.apache.commons.lang3.StringUtils.isEmpty;
+import static org.apache.commons.lang3.StringUtils.trimToEmpty;
 
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -44,6 +46,7 @@ import edu.harvard.iq.dataverse.persistence.dataverse.DataverseRepository;
 import edu.harvard.iq.dataverse.persistence.harvest.HarvestStyle;
 import edu.harvard.iq.dataverse.persistence.harvest.HarvestType;
 import edu.harvard.iq.dataverse.persistence.harvest.HarvestingClient;
+import edu.harvard.iq.dataverse.settings.SettingsServiceBean;
 import edu.harvard.iq.dataverse.timer.DataverseTimerServiceBean;
 import edu.harvard.iq.dataverse.util.JsfHelper;
 import edu.harvard.iq.dataverse.util.SystemConfig;
@@ -77,6 +80,8 @@ public class HarvestingClientsPage implements java.io.Serializable {
     private HarvestingClientsService harvestingClientsService;
     @Inject
     private SystemConfig systemConfig;
+    @Inject
+    SettingsServiceBean settingsService;
 
     private List<HarvestingClient> configuredHarvestingClients;
     private Dataverse dataverse;
@@ -639,6 +644,39 @@ public class HarvestingClientsPage implements java.io.Serializable {
     }
 
     /**
+     * Which DataCite environment DataCite clients read their records from,
+     * and its address, as the setting of the installation is now.
+     */
+    public String getDataciteEnvironmentInfo() {
+        return getStringFromBundle("harvestclients.newClientDialog.datacite.environment."
+                + getDataciteEnvironment(), getDataciteRestApiUrl());
+    }
+
+    /**
+     * Name of the DataCite environment DataCite clients read their records
+     * from, with its address, for the result of a dry run.
+     */
+    public String getDataciteEnvironmentName() {
+        return getStringFromBundle("harvestclients.newClientDialog.datacite.environment.name."
+                + getDataciteEnvironment(), getDataciteRestApiUrl());
+    }
+
+    /**
+     * Style of {@link #getDataciteEnvironmentInfo()}: a warning for the test
+     * environment, an error when no address is configured.
+     */
+    public String getDataciteEnvironmentStyleClass() {
+        switch (getDataciteEnvironment()) {
+            case TEST:
+                return "alert alert-warning";
+            case NOT_CONFIGURED:
+                return "alert alert-danger";
+            default:
+                return "alert alert-info";
+        }
+    }
+
+    /**
      * The DOIs the dry run would remove, at most
      * {@value #DRY_RUN_REMOVED_SHOWN} of them; empty when there is no result.
      */
@@ -956,6 +994,16 @@ public class HarvestingClientsPage implements java.io.Serializable {
     }
 
     /**
+     * Returns true if the clients table marks a client as reading from the
+     * DataCite test environment: a DataCite client, while the installation
+     * is set up to use that environment.
+     */
+    public boolean displayDataciteTestEnvironmentBadge(HarvestingClient harvestingClient) {
+        return harvestingClient.getHarvestType() == HarvestType.DATACITE_DOI
+                && getDataciteEnvironment() == DataciteEnvironment.TEST;
+    }
+
+    /**
      * Returns true if the edit button of a client is shown disabled: while
      * the client is being harvested or deleted.
      */
@@ -1266,6 +1314,14 @@ public class HarvestingClientsPage implements java.io.Serializable {
         dryRun = null;
         dryRunResult = null;
         dryRunError = null;
+    }
+
+    private DataciteEnvironment getDataciteEnvironment() {
+        return DataciteEnvironment.of(getDataciteRestApiUrl());
+    }
+
+    private String getDataciteRestApiUrl() {
+        return trimToEmpty(settingsService.getValueForKey(DoiDataCiteRestApiUrl));
     }
 
     private boolean isHarvestingNow(HarvestingClient harvestingClient) {
