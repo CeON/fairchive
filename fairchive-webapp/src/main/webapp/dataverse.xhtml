@@ -118,6 +118,30 @@
                                     onclick="primeFacesShowModal('#{DataversePage.releaseDialogName}', this)">
                                 <span class="glyphicon glyphicon-globe"/> #{bundle['dataverse.publish.btn']}
                             </button>
+                            
+                            <!-- Return to Author Button -->
+                            <p:commandLink rendered="#{DataversePage.displayReturnToAuthorButton()}"
+                                           styleClass="btn btn-default btn-access"
+                                           onclick="primeFacesShowModal('sendBackToContributorDialog', this)">
+                                <span class="glyphicon glyphicon-repeat"/>#{bundle['dataset.rejectBtn']}
+                            </p:commandLink>
+                            <!-- END: Return to Author Button -->
+
+                            <!-- Submit for Review Button -->
+                            <p:commandLink rendered="#{DataversePage.displaySubmitForReviewButton()}"
+                                           action="#{DataversePage.submitForReviewDialog.clear()}"
+                                           update=":submitForReviewDialog"
+                                           oncomplete="primeFacesShowModal('submitForReviewDialog', this);"
+                                           disabled="#{DataversePage.disabledSubmitForReviewButton()}"
+                                           styleClass="btn btn-primary btn-access">
+                                <span class="glyphicon glyphicon-globe"/>
+                                #{DataversePage.dataverseInReview 
+                                    ? bundle['dataset.disabledSubmittedBtn'] 
+                                    : bundle['dataset.submitForReview.submitBtn']}
+                            </p:commandLink>
+                            
+                            <!-- link dropdown -->
+                            
                             <div class="btn-group"
                                  jsf:rendered="#{LinkToDataverseDialog.canLinkDataverse or LinkToDataverseDialog.canLinkSavedSearch}">
                                 <button id="linkToDataverse" 
@@ -158,27 +182,6 @@
                                     </li>
                                 </ul>
                             </div>
-                            
-                            <!-- Return to Author Button -->
-                            <p:commandLink rendered="#{DataversePage.displayReturnToAuthorButton()}"
-                                           styleClass="btn btn-default btn-access}"
-                                           onclick="primeFacesShowModal('sendBackToContributorDialog', this)">
-                                <span class="glyphicon glyphicon-repeat"/>#{bundle['dataset.rejectBtn']}
-                            </p:commandLink>
-                            <!-- END: Return to Author Button -->
-
-                            <!-- Submit for Review Button -->
-                            <p:commandLink rendered="#{DataversePage.displaySubmitForReviewButton()}"
-                                           action="#{DataversePage.submitForReviewDialog.clear()}"
-                                           update=":submitForReviewDialog"
-                                           oncomplete="primeFacesShowModal('submitForReviewDialog', this);"
-                                           disabled="#{DataversePage.disabledSubmitForReviewButton()}"
-                                           styleClass="btn btn-primary btn-access">
-                                <span class="glyphicon glyphicon-globe"/>
-                                #{DataversePage.dataverseInReview 
-                                    ? bundle['dataset.disabledSubmittedBtn'] 
-                                    : bundle['dataset.submitForReview.submitBtn']}
-                            </p:commandLink>
                             
                             <!-- Edit Button -->
                             <div class="btn-group"
