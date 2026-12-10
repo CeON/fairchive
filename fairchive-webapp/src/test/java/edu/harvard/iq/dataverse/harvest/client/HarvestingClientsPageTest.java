@@ -11,6 +11,7 @@ import edu.harvard.iq.dataverse.persistence.dataverse.Dataverse;
 import edu.harvard.iq.dataverse.persistence.harvest.HarvestStyle;
 import edu.harvard.iq.dataverse.persistence.harvest.HarvestType;
 import edu.harvard.iq.dataverse.persistence.harvest.HarvestingClient;
+import edu.harvard.iq.dataverse.settings.SettingsServiceBean;
 import edu.harvard.iq.dataverse.timer.DataverseTimerServiceBean;
 import org.apache.commons.lang3.reflect.FieldUtils;
 import org.dspace.xoai.model.oaipmh.MetadataFormat;
@@ -37,6 +38,7 @@ import static java.util.Collections.emptyList;
 import static java.util.Collections.singletonList;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.entry;
+import static edu.harvard.iq.dataverse.settings.SettingsServiceBean.Key.DoiDataCiteRestApiUrl;
 import static org.assertj.core.api.Assertions.tuple;
 import static org.mockito.AdditionalAnswers.returnsFirstArg;
 import static org.mockito.ArgumentMatchers.any;
@@ -325,6 +327,39 @@ public class HarvestingClientsPageTest {
     public void displayHarvestingUrl__dataciteClient() {
         // when
         boolean displayed = page.displayHarvestingUrl(givenClientOfType(HarvestType.DATACITE_DOI));
+
+        // then
+        assertThat(displayed).isFalse();
+    }
+
+    @Test
+    public void displayDataciteTestEnvironmentBadge__dataciteClientOnTest() {
+        // given
+        mockDataciteRestApiUrlSetting("https://api.test.datacite.org");
+
+        // when
+        boolean displayed = page.displayDataciteTestEnvironmentBadge(givenClientOfType(HarvestType.DATACITE_DOI));
+
+        // then
+        assertThat(displayed).isTrue();
+    }
+
+    @Test
+    public void displayDataciteTestEnvironmentBadge__dataciteClientOnProduction() {
+        // given
+        mockDataciteRestApiUrlSetting("https://api.datacite.org");
+
+        // when
+        boolean displayed = page.displayDataciteTestEnvironmentBadge(givenClientOfType(HarvestType.DATACITE_DOI));
+
+        // then
+        assertThat(displayed).isFalse();
+    }
+
+    @Test
+    public void displayDataciteTestEnvironmentBadge__oaiClient() {
+        // when
+        boolean displayed = page.displayDataciteTestEnvironmentBadge(givenClientOfType(HarvestType.OAI));
 
         // then
         assertThat(displayed).isFalse();
@@ -1051,7 +1086,120 @@ public class HarvestingClientsPageTest {
         assertThat(page.displayDryRunRemovedDois()).isFalse();
     }
 
+    @Test
+    public void getDataciteEnvironmentInfo__production() {
+        // given
+        mockEnglishFacesContext();
+        mockDataciteRestApiUrlSetting("https://api.datacite.org/");
+
+        // when
+        String info = page.getDataciteEnvironmentInfo();
+
+        // then
+        assertThat(info).isEqualTo("Records are read from: DataCite production (https://api.datacite.org/).");
+    }
+
+    @Test
+    public void getDataciteEnvironmentInfo__test() {
+        // given
+        mockEnglishFacesContext();
+        mockDataciteRestApiUrlSetting("https://api.test.datacite.org");
+
+        // when
+        String info = page.getDataciteEnvironmentInfo();
+
+        // then
+        assertThat(info).startsWith("Records are read from: DataCite TEST environment (https://api.test.datacite.org).")
+                .contains("DoiDataCiteRestApiUrl");
+    }
+
+    @Test
+    public void getDataciteEnvironmentInfo__other() {
+        // given
+        mockEnglishFacesContext();
+        mockDataciteRestApiUrlSetting(" https://datacite-proxy.example.org ");
+
+        // when
+        String info = page.getDataciteEnvironmentInfo();
+
+        // then
+        assertThat(info).isEqualTo("Records are read from: https://datacite-proxy.example.org "
+                + "(not recognised as DataCite production or test).");
+    }
+
+    @Test
+    public void getDataciteEnvironmentInfo__notConfigured() {
+        // given
+        mockEnglishFacesContext();
+        mockDataciteRestApiUrlSetting("");
+
+        // when
+        String info = page.getDataciteEnvironmentInfo();
+
+        // then
+        assertThat(info).startsWith("The DataCite address is not configured.");
+    }
+
+    @Test
+    public void getDataciteEnvironmentInfo__polish() {
+        // given
+        mockPolishFacesContext();
+        mockDataciteRestApiUrlSetting("https://api.datacite.org");
+
+        // when
+        String info = page.getDataciteEnvironmentInfo();
+
+        // then
+        assertThat(info).isEqualTo("Rekordy s\u0105 pobierane z: DataCite \u2013 \u015Brodowisko produkcyjne "
+                + "(https://api.datacite.org).");
+    }
+
+    @Test
+    public void getDataciteEnvironmentName__test() {
+        // given
+        mockEnglishFacesContext();
+        mockDataciteRestApiUrlSetting("https://api.test.datacite.org");
+
+        // when
+        String name = page.getDataciteEnvironmentName();
+
+        // then
+        assertThat(name).isEqualTo("DataCite TEST environment (https://api.test.datacite.org)");
+    }
+
+    @Test
+    public void getDataciteEnvironmentStyleClass__production() {
+        // given
+        mockDataciteRestApiUrlSetting("https://api.datacite.org");
+
+        // when & then
+        assertThat(page.getDataciteEnvironmentStyleClass()).isEqualTo("alert alert-info");
+    }
+
+    @Test
+    public void getDataciteEnvironmentStyleClass__test() {
+        // given
+        mockDataciteRestApiUrlSetting("https://api.test.datacite.org");
+
+        // when & then
+        assertThat(page.getDataciteEnvironmentStyleClass()).isEqualTo("alert alert-warning");
+    }
+
+    @Test
+    public void getDataciteEnvironmentStyleClass__notConfigured() {
+        // given
+        mockDataciteRestApiUrlSetting(null);
+
+        // when & then
+        assertThat(page.getDataciteEnvironmentStyleClass()).isEqualTo("alert alert-danger");
+    }
+
     // -------------------- PRIVATE --------------------
+
+    private void mockDataciteRestApiUrlSetting(String restApiUrl) {
+        page.settingsService = mock(SettingsServiceBean.class);
+        when(page.settingsService.getValueForKey(DoiDataCiteRestApiUrl)).thenReturn(restApiUrl);
+    }
 
     private void mockDryRun(Future<DataciteDryRunResult> dryRun) throws Exception {
         page.initNewDataciteClient(null);

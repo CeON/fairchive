@@ -105,6 +105,11 @@
                         <p:column width="24%" 
                                   headerText="#{bundle['harvestclients.tab.header.name']}/#{bundle['harvestclients.tab.header.url']}">
                             <h:outputText value="#{harvestClient.name}" />
+                            <h:outputText styleClass="label label-warning"
+                                          style="margin-left: .5em;"
+                                          title="#{harvestingClientsPage.dataciteEnvironmentInfo}"
+                                          value="#{bundle['harvestclients.tab.datacite.testEnvironment']}"
+                                          rendered="#{harvestingClientsPage.displayDataciteTestEnvironmentBadge(harvestClient)}"/>
                             <h:panelGroup layout="block"
                                           styleClass="text-muted small"
                                           rendered="#{harvestingClientsPage.displayHarvestingUrl(harvestClient)}">
@@ -485,6 +490,16 @@
                                 <p:messages id="dataciteConfigMessages" globalOnly="true" showDetail="true" closable="false"/>
 
                                 <div class="form-group">
+                                    <div class="col-sm-offset-3 col-sm-8">
+                                        <h:panelGroup id="dataciteEnvironment"
+                                                      layout="block"
+                                                      styleClass="#{harvestingClientsPage.dataciteEnvironmentStyleClass}">
+                                            <h:outputText value="#{harvestingClientsPage.dataciteEnvironmentInfo}"/>
+                                        </h:panelGroup>
+                                    </div>
+                                </div>
+
+                                <div class="form-group">
                                     <label for="dataciteResourceTypes"
                                            class="col-sm-3 control-label">
                                         #{bundle['harvestclients.newClientDialog.datacite.resourceTypes']}
@@ -633,6 +648,7 @@
                                                         <f:param value="#{harvestingClientsPage.dryRunResult.updated}"/>
                                                         <f:param value="#{harvestingClientsPage.dryRunResult.removed}"/>
                                                         <f:param value="#{harvestingClientsPage.dryRunResult.unchanged}"/>
+                                                        <f:param value="#{harvestingClientsPage.dataciteEnvironmentName}"/>
                                                     </h:outputFormat>
                                                 </p>
                                                 <h:panelGroup layout="block"
