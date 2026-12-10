@@ -3,32 +3,27 @@
         xmlns:ui="http://java.sun.com/jsf/facelets"
         xmlns:p="http://primefaces.org/ui">
     <!--
-        The "Add Client" split button of the harvesting clients page: the
-        button itself creates an OAI client, its menu lets the type of the
-        new client be chosen. Used both above the clients table and on the
-        page without clients.
+        The "Add Client" button of the harvesting clients page: clicking
+        anywhere on it opens the menu in which the type of the new client
+        is chosen. Used both above the clients table and on the page
+        without clients.
         Parameters:
-        idPrefix   - prefix of the ids of the links, unique on the page
+        idPrefix   - prefix of the ids of the button, its menu and the links, unique on the page
         styleClass - extra classes of the button group
     -->
     <div class="btn-group #{styleClass}">
-        <p:commandLink type="button"
-                       id="#{idPrefix}"
-                       styleClass="btn btn-default"
-                       actionListener="#{harvestingClientsPage.initNewClient}"
-                       update=":harvestingClientsForm:newHarvestingClientDialog"
-                       oncomplete="primeFacesShowModal('newHarvestingClientForm', this);handleResizeDialog('newHarvestingClientDialog');">
-            <span class="glyphicon glyphicon-plus"/> #{bundle['harvestclients.btn.add']}
-        </p:commandLink>
-        <button type="button"
+        <button id="#{idPrefix}"
+                type="button"
                 class="btn btn-default dropdown-toggle"
                 data-toggle="dropdown"
                 aria-haspopup="true"
+                aria-controls="#{idPrefix}Menu"
                 aria-expanded="false">
-            <span class="caret"/>
-            <span class="sr-only">#{bundle['harvestclients.btn.add.toggle']}</span>
+            <span class="glyphicon glyphicon-plus"/> #{bundle['harvestclients.btn.add']} <span class="caret"/>
         </button>
-        <ul class="dropdown-menu pull-right text-left" role="menu">
+        <ul id="#{idPrefix}Menu"
+            class="dropdown-menu pull-right text-left"
+            role="menu">
             <li>
                 <p:commandLink id="#{idPrefix}Oai"
                                actionListener="#{harvestingClientsPage.initNewClient}"
