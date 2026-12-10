@@ -1,8 +1,23 @@
 package edu.harvard.iq.dataverse.datafile;
 
+import static java.time.Instant.now;
+
+import java.sql.Timestamp;
+import java.util.Date;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.stream.Collectors;
+import java.util.stream.Stream;
+
+import javax.ejb.Stateless;
+import javax.inject.Inject;
+
 import com.google.api.client.util.Sets;
 import com.google.common.base.Preconditions;
 import com.google.common.collect.Lists;
+
 import edu.harvard.iq.dataverse.DataFileServiceBean;
 import edu.harvard.iq.dataverse.DataverseRequestServiceBean;
 import edu.harvard.iq.dataverse.DataverseRoleServiceBean;
@@ -26,17 +41,6 @@ import edu.harvard.iq.dataverse.persistence.user.RoleAssignee;
 import edu.harvard.iq.dataverse.persistence.user.RoleAssignment;
 import io.vavr.Tuple;
 import io.vavr.Tuple2;
-
-import javax.ejb.Stateless;
-import javax.inject.Inject;
-import java.sql.Timestamp;
-import java.util.Date;
-import java.util.HashMap;
-import java.util.List;
-import java.util.Map;
-import java.util.Set;
-import java.util.stream.Collectors;
-import java.util.stream.Stream;
 
 @Stateless
 public class FilePermissionsService {
@@ -183,9 +187,11 @@ public class FilePermissionsService {
         Stream<AuthenticatedUser> usersWithManageDsPerm = permissionService.getUsersWithPermissionOn(Permission.ManageDatasetPermissions, dataset).stream();
         Stream<AuthenticatedUser> usersWithManageMinorDsPerm = permissionService.getUsersWithPermissionOn(Permission.ManageMinorDatasetPermissions, dataset).stream();
 
-        Timestamp timestamp = new Timestamp(new Date().getTime());
+        Timestamp timestamp = Timestamp.from(now());
         Map<String, String> parameters = new HashMap<>();
         parameters.put(NotificationParameter.REQUESTOR_ID.key(), String.valueOf(requestor.getId()));
+        parameters.put(NotificationParameter.REPLY_TO.key(), requestor.getEmail());
+        
         Stream.concat(usersWithManageDsPerm, usersWithManageMinorDsPerm)
                 .distinct()
                 .forEach(au -> userNotificationService.sendNotificationWithEmail(au, timestamp,
