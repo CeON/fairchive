@@ -23,10 +23,13 @@ public enum DataciteEnvironment {
         if (isBlank(restApiUrl)) {
             return NOT_CONFIGURED;
         }
-        String normalizedUrl = restApiUrl.trim().replaceAll("/+$", "").toLowerCase();
-        if (PRODUCTION_URL.equals(normalizedUrl)) {
-            return PRODUCTION;
+        switch (restApiUrl.trim().replaceAll("/+$", "").toLowerCase()) {
+            case PRODUCTION_URL:
+                return PRODUCTION;
+            case TEST_URL:
+                return TEST;
+            default:
+                return OTHER;
         }
-        return TEST_URL.equals(normalizedUrl) ? TEST : OTHER;
     }
 }
