@@ -211,11 +211,11 @@
                               target="#{dvCardUrlsTarget}" 
                               tabindex="-1"
                               pt:aria-label="#{bundle.dataverse} #{result.name}">
-                    <h:graphicImage value="#{result.imageUrl}" 
-                                    rendered="#{!empty result.imageUrl}" 
+                    <h:graphicImage rendered="#{not empty result.imageUrl}" 
+                                    value="#{result.imageUrl}" 
                                     alt="#{bundle['dataverse.results.cards.dataverse.logoPrefix']} #{result.name}"/>
-                    <span class="icon-dataverse text-brand" 
-                          jsf:rendered="#{empty result.imageUrl}" 
+                    <span jsf:rendered="#{empty result.imageUrl}" 
+                          class="icon-dataverse text-brand" 
                           role="img" 
                           aria-label="#{bundle.dataverse}"/>
                 </h:outputLink>
@@ -241,6 +241,9 @@
                         <h:outputText value="#{bundle['dataset.versionUI.draft']}" 
                                       styleClass="label label-primary" 
                                       rendered="#{result.draftState}"/>
+                        <h:outputText value="#{bundle['dataset.versionUI.inReview']}" 
+                                      styleClass="label label-primary" 
+                                      rendered="#{result.inReviewState}"/>
                         <h:outputText value="#{bundle['dataset.versionUI.unpublished']}" 
                                       styleClass="label label-warning" 
                                       rendered="#{result.unpublishedState}"/>

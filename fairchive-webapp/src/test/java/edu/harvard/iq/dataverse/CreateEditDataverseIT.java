@@ -310,6 +310,9 @@ public class CreateEditDataverseIT extends WebappArquillianDeployment {
 		assertThat(this.headerFragment.getLinkUrl()).isEqualTo("http://google.com");
 		assertThat(this.headerFragment.getTagLine()).isEqualTo("tagline");
 		assertThat(this.headerFragment.getLogo()).contains(logoFileName);
+		assertThat(this.headerFragment.displayDraft()).isTrue();
+		assertThat(this.headerFragment.displayInReview()).isFalse();
+		assertThat(this.headerFragment.displayUnpublished()).isTrue();
 		
 		// publish dataverse
 		this.dataversePage.releaseDataverse();
@@ -344,6 +347,19 @@ public class CreateEditDataverseIT extends WebappArquillianDeployment {
 		assertThat(storedVersion.getTheme().getTagline()).isEqualTo("tagline");
 		assertThat(storedVersion.getTheme().getLogo()).isEqualTo(logoFileName);
 		
+		// verify header
+		this.headerFragment = newHeaderFragment();
+		this.headerFragment.initBreadcrumbs(dataverse);
+		assertThat(this.headerFragment.getBackgroundColor()).isEqualTo("BBBBBB");
+		assertThat(this.headerFragment.getLinkColorStyle()).contains("CCCCCC");
+		assertThat(this.headerFragment.getTextColorStyle()).contains("DDDDDD");
+		assertThat(this.headerFragment.getLinkUrl()).isEqualTo("http://google.com");
+		assertThat(this.headerFragment.getTagLine()).isEqualTo("tagline");
+		assertThat(this.headerFragment.getLogo()).contains(logoFileName);
+		assertThat(this.headerFragment.displayDraft()).isFalse();
+		assertThat(this.headerFragment.displayInReview()).isFalse();
+		assertThat(this.headerFragment.displayUnpublished()).isFalse();
+		
 		//verify solr index
 		this.searchFragment = newSearchIncludeFragment();
 		this.searchFragment.setDataverse(dataverse.getOwner());
@@ -368,7 +384,7 @@ public class CreateEditDataverseIT extends WebappArquillianDeployment {
 	@Transactional(TransactionMode.ROLLBACK)
 	void editDraftVersion() throws Exception {
 		
-		// opne edition page
+		// open edition page
 		this.createEditPage.setOwnerId(1L);
 		this.createEditPage.init();
 		
@@ -930,6 +946,13 @@ public class CreateEditDataverseIT extends WebappArquillianDeployment {
 		assertThat(this.dataversePage.displaySubmitForReviewButton()).isTrue();
 		assertThat(this.dataversePage.disabledSubmitForReviewButton()).isFalse();
 		assertThat(this.dataversePage.displayPublishButton()).isFalse();
+		
+		// verify header
+		this.headerFragment = newHeaderFragment();
+		this.headerFragment.initBreadcrumbs(dataverse);
+		assertThat(this.headerFragment.displayDraft()).isTrue();
+		assertThat(this.headerFragment.displayInReview()).isFalse();
+		assertThat(this.headerFragment.displayUnpublished()).isTrue();
 			
 		// send for review
 		this.dataversePage.getSubmitForReviewDialog().clear();
@@ -945,6 +968,13 @@ public class CreateEditDataverseIT extends WebappArquillianDeployment {
 		
 		assertThat(dataverse.isInReview()).isTrue();
 		assertThat(dataverse.isReleased()).isFalse();
+		
+		// verify header
+		this.headerFragment = newHeaderFragment();
+		this.headerFragment.initBreadcrumbs(dataverse);
+		assertThat(this.headerFragment.displayDraft()).isTrue();
+		assertThat(this.headerFragment.displayInReview()).isTrue();
+		assertThat(this.headerFragment.displayUnpublished()).isTrue();
 		
 		//verify solr index
 		this.searchFragment = newSearchIncludeFragment();
@@ -988,6 +1018,13 @@ public class CreateEditDataverseIT extends WebappArquillianDeployment {
 		assertThat(this.dataversePage.displayPublishButton()).isTrue();
 		assertThat(this.dataversePage.displayReturnToAuthorButton()).isTrue();
 		
+		// verify header
+		this.headerFragment = newHeaderFragment();
+		this.headerFragment.initBreadcrumbs(dataverse);
+		assertThat(this.headerFragment.displayDraft()).isTrue();
+		assertThat(this.headerFragment.displayInReview()).isTrue();
+		assertThat(this.headerFragment.displayUnpublished()).isTrue();
+		
 		// send back to contributor
 		this.dataversePage.getSendBackToContributorDialog().setMessage("message1");
 		this.dataversePage.getSendBackToContributorDialog().send();
@@ -996,6 +1033,13 @@ public class CreateEditDataverseIT extends WebappArquillianDeployment {
 		
 		assertThat(dataverse.isInReview()).isFalse();
 		assertThat(dataverse.isReleased()).isFalse();
+		
+		// verify header
+		this.headerFragment = newHeaderFragment();
+		this.headerFragment.initBreadcrumbs(dataverse);
+		assertThat(this.headerFragment.displayDraft()).isTrue();
+		assertThat(this.headerFragment.displayInReview()).isFalse();
+		assertThat(this.headerFragment.displayUnpublished()).isTrue();
 		
 		//verify solr index
 		this.searchFragment = newSearchIncludeFragment();
@@ -1077,6 +1121,13 @@ public class CreateEditDataverseIT extends WebappArquillianDeployment {
 		assertThat(dataverse.getLatestVersion().isReleased()).isTrue();
 		assertThat(dataverse.getLatestVersion().isDraft()).isFalse();
 		
+		// verify header
+		this.headerFragment = newHeaderFragment();
+		this.headerFragment.initBreadcrumbs(dataverse);
+		assertThat(this.headerFragment.displayDraft()).isFalse();
+		assertThat(this.headerFragment.displayInReview()).isFalse();
+		assertThat(this.headerFragment.displayUnpublished()).isFalse();
+		
 		//verify solr index
 		this.searchFragment = newSearchIncludeFragment();
 		this.searchFragment.setDataverse(dataverse.getOwner());
@@ -1127,6 +1178,13 @@ public class CreateEditDataverseIT extends WebappArquillianDeployment {
 		this.dataversePage.init();
 
 		assertThat(this.dataversePage.displayEditPublishButtons()).isFalse();
+		
+		// verify header
+		this.headerFragment = newHeaderFragment();
+		this.headerFragment.initBreadcrumbs(dataverse);
+		assertThat(this.headerFragment.displayDraft()).isFalse();
+		assertThat(this.headerFragment.displayInReview()).isFalse();
+		assertThat(this.headerFragment.displayUnpublished()).isFalse();
 	}
 	//--------------------------------------------------------------------------
 	@Test

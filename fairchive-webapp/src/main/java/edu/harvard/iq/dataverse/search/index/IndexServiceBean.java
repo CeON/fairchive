@@ -185,19 +185,27 @@ public class IndexServiceBean {
         document.addField(SearchFields.DATAVERSE_ALIAS, dataverse.getAlias());
         document.addField(SearchFields.DATAVERSE_CATEGORY, dataverse.getIndexableCategoryName());
         if (dataverse.isReleased()) {
-            document.addField(SearchFields.PUBLICATION_STATUS, SearchPublicationStatus.PUBLISHED.getSolrValue());
-            document.addField(SearchFields.RELEASE_OR_CREATE_DATE, dataverse.getPublicationDate());
-            document.addField(SearchFields.RELEASE_OR_CREATE_DATE_SEARCHABLE_TEXT, convertToFriendlyDate(dataverse.getPublicationDate()));
+            document.addField(SearchFields.PUBLICATION_STATUS, 
+            		SearchPublicationStatus.PUBLISHED.getSolrValue());
+            document.addField(SearchFields.RELEASE_OR_CREATE_DATE, 
+            		dataverse.getPublicationDate());
+            document.addField(SearchFields.RELEASE_OR_CREATE_DATE_SEARCHABLE_TEXT, 
+            		convertToFriendlyDate(dataverse.getPublicationDate()));
         } else {
-            document.addField(SearchFields.PUBLICATION_STATUS, SearchPublicationStatus.UNPUBLISHED.getSolrValue());
-            document.addField(SearchFields.RELEASE_OR_CREATE_DATE, dataverse.getCreateDate());
-            document.addField(SearchFields.RELEASE_OR_CREATE_DATE_SEARCHABLE_TEXT, convertToFriendlyDate(dataverse.getCreateDate()));
+            document.addField(SearchFields.PUBLICATION_STATUS, 
+            		SearchPublicationStatus.UNPUBLISHED.getSolrValue());
+            document.addField(SearchFields.RELEASE_OR_CREATE_DATE, 
+            		dataverse.getCreateDate());
+            document.addField(SearchFields.RELEASE_OR_CREATE_DATE_SEARCHABLE_TEXT, 
+            		convertToFriendlyDate(dataverse.getCreateDate()));
         }
         if(dataverse.isDraft()) {
-        	final String status = dataverse.isInReview()
-        			? SearchPublicationStatus.IN_REVIEW.getSolrValue()
-        			:SearchPublicationStatus.DRAFT.getSolrValue();
-        	document.addField(SearchFields.PUBLICATION_STATUS, status);
+        	document.addField(SearchFields.PUBLICATION_STATUS, 
+        			SearchPublicationStatus.DRAFT.getSolrValue());
+        }
+        if(dataverse.isInReview()) {
+        	document.addField(SearchFields.PUBLICATION_STATUS, 
+        			SearchPublicationStatus.IN_REVIEW.getSolrValue());
         }
         // We don't really have harvested dataverses yet;
         document.addField(SearchFields.IS_HARVESTED, false);
@@ -205,9 +213,12 @@ public class IndexServiceBean {
 
         addDataverseReleaseDateToSolrDoc(document, dataverse);
 
-        document.addField(SearchFields.DESCRIPTION, StringUtil.html2text(dataverse.getDescription()));
-        document.addField(SearchFields.DATAVERSE_DESCRIPTION, StringUtil.html2text(dataverse.getDescription()));
-        document.addField(SearchFields.DATAVERSE_EXTRA_DESCRIPTION, dataverse.getAdditionalDescription());
+        document.addField(SearchFields.DESCRIPTION, 
+        		StringUtil.html2text(dataverse.getDescription()));
+        document.addField(SearchFields.DATAVERSE_DESCRIPTION, 
+        		StringUtil.html2text(dataverse.getDescription()));
+        document.addField(SearchFields.DATAVERSE_EXTRA_DESCRIPTION, 
+        		dataverse.getAdditionalDescription());
 
         if (isNotEmpty(dataverse.getAffiliation())) {
             document.addField(SearchFields.AFFILIATION, dataverse.getAffiliation());
