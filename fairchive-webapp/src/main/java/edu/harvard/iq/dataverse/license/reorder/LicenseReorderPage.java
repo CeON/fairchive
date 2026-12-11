@@ -1,6 +1,19 @@
 package edu.harvard.iq.dataverse.license.reorder;
 
 
+import static org.apache.commons.lang3.StringUtils.EMPTY;
+
+import java.io.Serializable;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Locale;
+
+import javax.inject.Inject;
+import javax.inject.Named;
+
+import org.omnifaces.cdi.ViewScoped;
+import org.primefaces.event.ReorderEvent;
+
 import edu.harvard.iq.dataverse.DataverseSession;
 import edu.harvard.iq.dataverse.PermissionsWrapper;
 import edu.harvard.iq.dataverse.license.dto.LicenseMapper;
@@ -10,96 +23,106 @@ import edu.harvard.iq.dataverse.persistence.datafile.license.LicenseRepository;
 import edu.harvard.iq.dataverse.util.SystemConfig;
 import io.vavr.Tuple;
 import io.vavr.Tuple2;
-import org.apache.commons.lang3.StringUtils;
-import org.omnifaces.cdi.ViewScoped;
-import org.primefaces.event.ReorderEvent;
-
-import javax.inject.Inject;
-import javax.inject.Named;
-import java.io.Serializable;
-import java.util.ArrayList;
-import java.util.List;
-import java.util.Locale;
 
 @SuppressWarnings("serial")
 @ViewScoped
 @Named("LicenseReorderPage")
 public class LicenseReorderPage implements Serializable {
 
-    @Inject
     private DataverseSession session;
-
-    @Inject
     private PermissionsWrapper permissionsWrapper;
-
-    @Inject
     private LicenseRepository licenseRepository;
-
-    @Inject
     private LicenseMapper licenseMapper;
-
-    @Inject
-    private SystemConfig systemConfig;
+    private SystemConfig config;
 
     private List<LicenseSimpleDto> licenses = new ArrayList<>();
-    
     private Tuple2<Integer, Integer> lastReorderFromAndTo;
     private LicenseSimpleDto lastReorderLicense;
+    
+    public LicenseReorderPage() {}
+
+    @Inject
+    public LicenseReorderPage(final DataverseSession session, 
+    		                  final PermissionsWrapper permissionsWrapper,
+			                  final LicenseRepository licenseRepository,
+			                  final LicenseMapper licenseMapper,
+			                  final SystemConfig config) {
+
+		this.session = session;
+		this.permissionsWrapper = permissionsWrapper;
+		this.licenseRepository = licenseRepository;
+		this.licenseMapper = licenseMapper;
+		this.config = config;
+	}
 
     // -------------------- GETTERS --------------------
-
-    public List<LicenseSimpleDto> getLicenses() {
-        return licenses;
+    
+	public List<LicenseSimpleDto> getLicenses() {
+		
+        return this.licenses;
     }
 
     public Tuple2<Integer, Integer> getLastReorderFromAndTo() {
-        return lastReorderFromAndTo;
+    	
+        return this.lastReorderFromAndTo;
     }
 
     public LicenseSimpleDto getLastReorderLicense() {
-        return lastReorderLicense;
+    	
+        return this.lastReorderLicense;
     }
 
     // -------------------- LOGIC --------------------
 
-    public String init() {
+	public String init() {
 
-        if (!session.getUser().isSuperuser() || systemConfig.isReadonlyMode()) {
-            return permissionsWrapper.notAuthorized();
-        }
+		if (this.config.isReadonlyMode()) {
+			return this.permissionsWrapper.notAuthorized();
+		}
 
-        licenses = licenseMapper.mapToSimpleDtos(licenseRepository.findAllOrderedByPosition(), Locale.forLanguageTag(session.getLocaleCode()));
+		if (!this.session.isSuperUserLoggedIn()) {
+			return this.permissionsWrapper.notAuthorized();
+		}
 
-        return StringUtils.EMPTY;
+		this.licenses = this.licenseMapper.mapToSimpleDtos(
+				this.licenseRepository.findAllOrderedByPosition(),
+				Locale.forLanguageTag(this.session.getLocaleCode()));
+
+		return EMPTY;
+	}
+
+    public void moveUp(final int licenseIndex) {
+    	
+        final LicenseSimpleDto licenseToMove = this.licenses.remove(licenseIndex);
+        this.licenses.add(licenseIndex - 1, licenseToMove);
+
+        this.lastReorderFromAndTo = Tuple.of(licenseIndex, licenseIndex - 1);
+        this.lastReorderLicense = licenseToMove;
     }
 
-    public void moveUp(int licenseIndex) {
-        LicenseSimpleDto licenseToMove = licenses.remove(licenseIndex);
-        licenses.add(licenseIndex - 1, licenseToMove);
+    public void moveDown(final int licenseIndex) {
+    	
+        final LicenseSimpleDto licenseToMove = this.licenses.remove(licenseIndex);
+        this.licenses.add(licenseIndex + 1, licenseToMove);
 
-        lastReorderFromAndTo = Tuple.of(licenseIndex, licenseIndex - 1);
-        lastReorderLicense = licenseToMove;
+        this.lastReorderFromAndTo = Tuple.of(licenseIndex, licenseIndex + 1);
+        this.lastReorderLicense = licenseToMove;
     }
 
-    public void moveDown(int licenseIndex) {
-        LicenseSimpleDto licenseToMove = licenses.remove(licenseIndex);
-        licenses.add(licenseIndex + 1, licenseToMove);
-
-        lastReorderFromAndTo = Tuple.of(licenseIndex, licenseIndex + 1);
-        lastReorderLicense = licenseToMove;
-    }
-
-    public void onRowReorder(ReorderEvent event) {
-        lastReorderFromAndTo = Tuple.of(event.getFromIndex(), event.getToIndex());
-        lastReorderLicense = licenses.get(event.getToIndex());
+    public void onRowReorder(final ReorderEvent event) {
+    	
+        this.lastReorderFromAndTo = Tuple.of(event.getFromIndex(), event.getToIndex());
+        this.lastReorderLicense = licenses.get(event.getToIndex());
     }
 
     public void undoLastReorder() {
-        LicenseSimpleDto licenseMoved = licenses.remove(lastReorderFromAndTo._2().intValue());
-        licenses.add(lastReorderFromAndTo._1(), licenseMoved);
+    	
+        final LicenseSimpleDto licenseMoved = this.licenses.
+        		remove(this.lastReorderFromAndTo._2().intValue());
+        this.licenses.add(this.lastReorderFromAndTo._1(), licenseMoved);
 
-        lastReorderFromAndTo = null;
-        lastReorderLicense = null;
+        this.lastReorderFromAndTo = null;
+        this.lastReorderLicense = null;
     }
 
     /**
@@ -109,17 +132,19 @@ public class LicenseReorderPage implements Serializable {
      */
     public String saveChanges() {
 
-        licenses.forEach(licenseDto ->
-                         {
-                             License license = licenseRepository.getById(licenseDto.getLicenseId());
-                             license.setPosition(licenses.indexOf(licenseDto) + 1L);
-                             licenseRepository.save(license);
-                         });
+        this.licenses.forEach(licenseDto ->
+             {
+                 final License license = this.licenseRepository.
+                		 getById(licenseDto.getLicenseId());
+                 license.setPosition(this.licenses.indexOf(licenseDto) + 1L);
+                 this.licenseRepository.save(license);
+             });
 
         return "/dashboard-licenses.xhtml?&faces-redirect=true";
     }
 
     public String cancel() {
+    	
         return "/dashboard-licenses.xhtml?&faces-redirect=true";
     }
 }
