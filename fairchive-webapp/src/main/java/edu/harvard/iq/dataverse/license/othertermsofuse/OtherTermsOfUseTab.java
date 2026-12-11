@@ -1,72 +1,86 @@
 package edu.harvard.iq.dataverse.license.othertermsofuse;
 
-import edu.harvard.iq.dataverse.DataverseSession;
-import edu.harvard.iq.dataverse.PermissionsWrapper;
-import edu.harvard.iq.dataverse.settings.SettingsServiceBean;
-import edu.harvard.iq.dataverse.settings.SettingsServiceBean.Key;
-import edu.harvard.iq.dataverse.util.FileUtil;
-import org.apache.commons.lang3.StringUtils;
-import org.omnifaces.cdi.ViewScoped;
-import org.primefaces.model.DefaultStreamedContent;
+import static edu.harvard.iq.dataverse.util.FileUtil.getFileFromResources;
+import static org.apache.commons.lang3.StringUtils.EMPTY;
 
-import javax.inject.Inject;
-import javax.inject.Named;
 import java.io.ByteArrayInputStream;
 import java.io.Serializable;
 import java.util.ArrayList;
 import java.util.List;
+
+import javax.inject.Inject;
+import javax.inject.Named;
+
+import org.omnifaces.cdi.ViewScoped;
+import org.primefaces.model.DefaultStreamedContent;
+
+import edu.harvard.iq.dataverse.DataverseSession;
+import edu.harvard.iq.dataverse.PermissionsWrapper;
+import edu.harvard.iq.dataverse.settings.SettingsServiceBean;
+import edu.harvard.iq.dataverse.settings.SettingsServiceBean.Key;
 
 @SuppressWarnings("serial")
 @ViewScoped
 @Named("OtherTermsOfUseTab")
 public class OtherTermsOfUseTab implements Serializable {
 
-    @Inject
     private DataverseSession session;
-
-    @Inject
     private PermissionsWrapper permissionsWrapper;
-
-    @Inject
-    private SettingsServiceBean settingsServiceBean;
+    private SettingsServiceBean settings;
 
     private List<OtherTermsOfUseDto> otherTermsOfUseDto = new ArrayList<>();
+    
+    public OtherTermsOfUseTab() {}
 
-    // -------------------- GETTERS --------------------
+    @Inject
+    public OtherTermsOfUseTab(final DataverseSession session, 
+    						  final PermissionsWrapper permissionsWrapper,
+			                  final SettingsServiceBean settings) {
 
-    public List<OtherTermsOfUseDto> getOtherTermsOfUseDto() {
-        return otherTermsOfUseDto;
+		this.session = session;
+		this.permissionsWrapper = permissionsWrapper;
+		this.settings = settings;
+	}
+
+	public List<OtherTermsOfUseDto> getOtherTermsOfUseDto() {
+        return this.otherTermsOfUseDto;
     }
 
-    // -------------------- LOGIC --------------------
 
     public String init() {
 
-        if (!session.getUser().isSuperuser()) {
-            return permissionsWrapper.notAuthorized();
+        if (!this.session.isSuperUserLoggedIn()) {
+            return this.permissionsWrapper.notAuthorized();
         }
 
-        otherTermsOfUseDto.add(new OtherTermsOfUseDto(Key.AllRightsReservedTermsOfUseActive,
+        this.otherTermsOfUseDto.add(new OtherTermsOfUseDto(Key.AllRightsReservedTermsOfUseActive,
                                                       "All rights reserved",
-                                                      Boolean.parseBoolean(settingsServiceBean.getValueForKey(Key.AllRightsReservedTermsOfUseActive)),
-                                                      DefaultStreamedContent.builder()
-                                                              .stream(() -> new ByteArrayInputStream(FileUtil.getFileFromResources(
-                                                                      "/images/allrightsreserved.png")))
-                                                              .build()));
+                                                      get(Key.AllRightsReservedTermsOfUseActive),
+                                                      getImage("/images/allrightsreserved.png")));
 
-        otherTermsOfUseDto.add(new OtherTermsOfUseDto(Key.RestrictedAccessTermsOfUseActive,
+        this.otherTermsOfUseDto.add(new OtherTermsOfUseDto(Key.RestrictedAccessTermsOfUseActive,
                                                       "Restricted access",
-                                                      Boolean.parseBoolean(settingsServiceBean.getValueForKey(Key.RestrictedAccessTermsOfUseActive)),
-                                                      DefaultStreamedContent.builder()
-                                                              .stream(() -> new ByteArrayInputStream(FileUtil.getFileFromResources(
-                                                                      "/images/restrictedaccess.png")))
-                                                      .build()));
-
-        return StringUtils.EMPTY;
+                                                      get(Key.RestrictedAccessTermsOfUseActive),
+                                                      getImage("/images/restrictedaccess.png")));
+        return EMPTY;
     }
 
-    public void saveLicenseActiveStatus(OtherTermsOfUseDto otherTermsOfUseDto) {
-        settingsServiceBean.setValueForKey(otherTermsOfUseDto.getIsActiveSettingKey(),
-                                           String.valueOf(otherTermsOfUseDto.isActive()));
+    public void saveLicenseActiveStatus(final OtherTermsOfUseDto otherTermsOfUseDto) {
+    	
+        this.settings.setValueForKey(otherTermsOfUseDto.getIsActiveSettingKey(),
+        		String.valueOf(otherTermsOfUseDto.isActive()));
+    }
+    
+    private static DefaultStreamedContent getImage(final String path) {
+    	
+    	return DefaultStreamedContent
+    			.builder()
+    			.stream(() -> new ByteArrayInputStream(getFileFromResources(path)))
+    			.build();
+    }
+    
+    private boolean get(final SettingsServiceBean.Key key) {
+    	
+    	return this.settings.getValueForKeyAsBoolean(key, false);
     }
 }
