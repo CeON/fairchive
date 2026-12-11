@@ -54,7 +54,7 @@ public class LicenseListingPage implements Serializable {
     private PermissionsWrapper permissionsWrapper;
     private LicenseRepository licenseRepository;
     private LicenseMapper licenseMapper;
-    private SystemConfig systemConfig;
+    private SystemConfig config;
     private LicenseLimits licenseLimits;
 
     private List<LicenseDto> licenses = new ArrayList<>();
@@ -73,14 +73,14 @@ public class LicenseListingPage implements Serializable {
                               final PermissionsWrapper permissionsWrapper,
                               final LicenseRepository licenseRepository,
                               final LicenseMapper licenseMapper,
-                              final SystemConfig systemConfig,
+                              final SystemConfig config,
                               final LicenseLimits licenseLimits) {
         this.session = session;
         this.settingsWrapper = settingsWrapper;
         this.permissionsWrapper = permissionsWrapper;
         this.licenseRepository = licenseRepository;
         this.licenseMapper = licenseMapper;
-        this.systemConfig = systemConfig;
+        this.config = config;
         this.licenseLimits = licenseLimits;
     }
 
@@ -109,7 +109,11 @@ public class LicenseListingPage implements Serializable {
 
     public String init() {
 
-        if (!this.session.getUser().isSuperuser() || this.systemConfig.isReadonlyMode()) {
+        if (this.config.isReadonlyMode()) {
+            return this.permissionsWrapper.notAuthorized();
+        }
+        
+        if (!this.session.isSuperUserLoggedIn()) {
             return this.permissionsWrapper.notAuthorized();
         }
 
@@ -126,28 +130,25 @@ public class LicenseListingPage implements Serializable {
      * Handles image upload for new license.
      */
     public void uploadImageForNewLicenseEvent(final FileUploadEvent event) {
-        final UploadedFile uploadedImage = event.getFile();
-
-        if (!isUploadedImageValid(event, uploadedImage)) {
-        	return;
+    	
+        final UploadedFile file = event.getFile();
+        if (isUploadedImageValid(event, file)) {
+            this.freshLicense.getIcon().setContent(file.getContent());
+            this.freshLicense.getIcon().setContentType(file.getContentType());
         }
-
-        this.freshLicense.getIcon().setContent(uploadedImage.getContent());
-        this.freshLicense.getIcon().setContentType(uploadedImage.getContentType());
     }
 
     /**
      * Handles image upload for license that already exists and wants to be edited.
      */
     public void editLicenseImageEvent(final FileUploadEvent event) {
-        final UploadedFile uploadedImage = event.getFile();
+    	
+        final UploadedFile file = event.getFile();
 
-        if (!isUploadedImageValid(event, uploadedImage)) {
-        	return;
+        if (isUploadedImageValid(event, file)) {
+            this.licenseForEdit.getIcon().setContent(file.getContent());
+            this.licenseForEdit.getIcon().setContentType(file.getContentType());
         }
-
-        licenseForEdit.getIcon().setContent(uploadedImage.getContent());
-        licenseForEdit.getIcon().setContentType(uploadedImage.getContentType());
     }
 
     /**
@@ -158,12 +159,11 @@ public class LicenseListingPage implements Serializable {
         if (this.licenseRepository.countActiveLicenses() <= 1 && !licenseDto.isActive()) {
             licenseDto.setActive(true);
             displayNoLicensesActiveWarningMessage();
-            return;
+        } else {
+	        License license = this.licenseRepository.getById(licenseDto.getId());
+	        license.setActive(licenseDto.isActive());
+	        this.licenseRepository.save(license);
         }
-
-        License license = this.licenseRepository.getById(licenseDto.getId());
-        license.setActive(licenseDto.isActive());
-        this.licenseRepository.save(license);
     }
 
     /**
