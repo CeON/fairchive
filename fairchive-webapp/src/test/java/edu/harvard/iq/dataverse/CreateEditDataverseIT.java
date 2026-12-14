@@ -988,7 +988,7 @@ public class CreateEditDataverseIT extends WebappArquillianDeployment {
 				assertThat(result.getName()).isEqualTo("name1");
 				assertThat(result.getDataverseAlias()).isEqualTo("alias1");
 				assertThat(result.getId()).isEqualTo("dataverse_" + id  + "_draft");
-				assertThat(result.isDraftState()).isFalse();
+				assertThat(result.isDraftState()).isTrue();
 				assertThat(result.isInReviewState()).isTrue();
 				assertThat(result.isPublishedState()).isFalse();
 				assertThat(result.isUnpublishedState()).isTrue();
