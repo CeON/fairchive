@@ -31,31 +31,38 @@
                         <div class="container">
                             <div class="row">
                                 <div class="col licenses-top-buttons">
-                                    <p:commandLink action="#{LicenseListingPage.redirectToLicenseReorderPage()}" styleClass="btn btn-default btn-access">
+                                    <p:commandLink action="#{LicenseListingPage.redirectToLicenseReorderPage()}" 
+                                                   styleClass="btn btn-default btn-access">
                                         <span class="glyphicon glyphicon-sort"/> #{bundle['dashboard.license.reorderButton']}
                                     </p:commandLink>
 
                                     <p:commandButton onclick="primeFacesShowModal('newLicense', this);"
-                                        styleClass="btn"
-                                        icon="glyphicon glyphicon-plus"
-                                        value="#{bundle['dashboard.license.newLicense.add']}" />
+                                                     styleClass="btn"
+                                                     icon="glyphicon glyphicon-plus"
+                                                     value="#{bundle['dashboard.license.newLicense.add']}" />
                                 </div>
                             </div>
                         </div>
-                        <p:dataTable var="license" value="#{LicenseListingPage.licenses}">
-                            <p:column headerText="#{bundle['dashboard.license.displayOrder']}" style="width: 15%">
+                        <p:dataTable var="license" 
+                                     value="#{LicenseListingPage.licenses}">
+                            <p:column headerText="#{bundle['dashboard.license.displayOrder']}" 
+                                      style="width: 15%">
                                 <h:outputText value="#{license.position}"/>
                             </p:column>
                             <p:column headerText="#{bundle['dashboard.license.universalLicenseName']}"
                                       style="width: 30%">
                                 <h:outputText value="#{license.name}"/>
                             </p:column>
-                            <p:column headerText="#{bundle['dashboard.license.licenseURL']}" style="width: 30%">
+                            <p:column headerText="#{bundle['dashboard.license.licenseURL']}" 
+                                      style="width: 30%">
                                 <h:outputLink value="#{license.url}">#{license.url}</h:outputLink>
                             </p:column>
-                            <p:column headerText="#{bundle['dashboard.license.badge']}" style="width: 15%">
-                                <p:graphicImage value="#{LicenseListingPage.getLicenseIconForDisplay(license.icon)}" stream="false"
-                                                rendered="#{LicenseListingPage.hasIcon(license.icon)}" width="81"
+                            <p:column headerText="#{bundle['dashboard.license.badge']}"
+                                      style="width: 15%">
+                                <p:graphicImage rendered="#{LicenseListingPage.hasIcon(license.icon)}"
+                                                value="#{LicenseListingPage.getLicenseIconForDisplay(license.icon)}" 
+                                                stream="false"
+                                                width="81"
                                                 height="31"/>
                             </p:column>
                             <p:column headerText="#{bundle['dashboard.license.active']}"
@@ -91,18 +98,23 @@
                     </p:tab>
 
                     <p:tab title="#{bundle['dashboard.otherTermsOfUse.header']}">
-                        <p:dataTable var="otherTos" class="table-othertos no-min-width" value="#{OtherTermsOfUseTab.otherTermsOfUseDto}">
+                        <p:dataTable var="otherTos"
+                                     class="table-othertos no-min-width"
+                                     value="#{OtherTermsOfUseTab.otherTermsOfUseDto}">
                             <p:column headerText="#{bundle['dashboard.license.universalLicenseName']}"
                                       style="width: 30%">
                                 <h:outputText value="#{otherTos.universalDisplayName}"/>
                             </p:column>
                             <p:column headerText="#{bundle['dashboard.license.badge']}"
                                       style="width: 15%; text-align: center">
-                                <p:graphicImage value="#{otherTos.badge}" stream="false"
-                                                width="64" height="64"/>
+                                <p:graphicImage value="#{otherTos.badge}"
+                                                stream="false"
+                                                width="64"
+                                                height="64"/>
                             </p:column>
                             <p:column headerText="#{bundle['dashboard.license.active']}"
-                                      style="width: 10%; text-align: center; vertical-align: middle" class="table-cell-vertical-mobile">
+                                      style="width: 10%; text-align: center; vertical-align: middle"
+                                      class="table-cell-vertical-mobile">
                                 <p:selectBooleanCheckbox value="#{otherTos.active}">
                                     <p:ajax update="@this"
                                             listener="#{OtherTermsOfUseTab.saveLicenseActiveStatus(otherTos)}"/>
@@ -112,22 +124,30 @@
                 </p:tabView>
             </h:form>
 
-            <p:dialog modal="true" widgetVar="licenseEdit" id="licenseEdit" position="center top" dynamic="true"
+            <p:dialog modal="true"
+                      widgetVar="licenseEdit"
+                      id="licenseEdit"
+                      position="center top"
+                      dynamic="true"
                       header="#{bundle['dashboard.license.editLicense.header']}">
                 <p:fragment>
-                    <h:form id="licenseEditForm" class="form-horizontal">
-                        <p:focus context="licenseEditForm" rendered="#{facesContext.validationFailed}" />
+                    <h:form id="licenseEditForm"
+                            class="form-horizontal">
+                        <p:focus context="licenseEditForm"
+                                 rendered="#{facesContext.validationFailed}" />
 
                         <div class="form-group">
                             <div class="col-sm-12">
-                                <span class="glyphicon glyphicon-asterisk text-danger" title="#{bundle.requiredField}"/>
+                                <span class="glyphicon glyphicon-asterisk text-danger"
+                                      title="#{bundle.requiredField}"/>
                                 <h:outputText value=" #{bundle['common.forms.asterisk.tip']}"/>
                             </div>
                         </div>
 
                         <!--license universal name-->
                         <div class="form-group">
-                            <p:outputLabel styleClass="col-sm-3 control-label" indicateRequired="false" >
+                            <p:outputLabel styleClass="col-sm-3 control-label"
+                                           indicateRequired="false" >
                                 #{bundle['dashboard.license.universalLicenseName']}
                             </p:outputLabel>
                             <div class="col-sm-9">
@@ -138,29 +158,37 @@
                         <!--license url-->
                         <div class="form-group">
                             <p:outputLabel for="urlLicenseEdit"
-                                           styleClass="col-sm-3 control-label" indicateRequired="false" >
-                                #{bundle['dashboard.license.licenseURL']} <span class="glyphicon glyphicon-asterisk text-danger" title="#{bundle.requiredField}" />
+                                           styleClass="col-sm-3 control-label"
+                                           indicateRequired="false" >
+                                #{bundle['dashboard.license.licenseURL']}
+                                <span class="glyphicon glyphicon-asterisk text-danger"
+                                      title="#{bundle.requiredField}" />
                             </p:outputLabel>
                             <div class="col-sm-9">
-                                <p:inputText id="urlLicenseEdit" value="#{LicenseListingPage.licenseForEdit.url}"
+                                <p:inputText id="urlLicenseEdit"
+                                             value="#{LicenseListingPage.licenseForEdit.url}"
                                              required="true"
                                              styleClass="form-control"
                                              requiredMessage="#{LicenseListingPage.getRequiredMessage(bundle['dashboard.license.licenseURL'])}"
                                              validator="#{LicenseListingPage.validateLicenseUrl}" />
 
-                                <p:message id="urlLicenseEdit-errors" for="urlLicenseEdit" display="text"
-                                            styleClass="bg-danger text-danger" />
+                                <p:message id="urlLicenseEdit-errors" 
+                                           for="urlLicenseEdit"
+                                           display="text"
+                                           styleClass="bg-danger text-danger" />
                             </div>
                         </div>
 
                         <!--SPDX full name-->
                         <div class="form-group">
                             <p:outputLabel for="spdxFullNameLicenseEdit"
-                                           styleClass="col-sm-3 control-label" indicateRequired="false" >
+                                           styleClass="col-sm-3 control-label"
+                                           indicateRequired="false" >
                                 #{bundle['dashboard.license.licenseSPDXFullName']}
                             </p:outputLabel>
                             <div class="col-sm-9">
-                                <p:inputText id="spdxFullNameLicenseEdit" value="#{LicenseListingPage.licenseForEdit.spdxFullName}"
+                                <p:inputText id="spdxFullNameLicenseEdit"
+                                             value="#{LicenseListingPage.licenseForEdit.spdxFullName}"
                                              required="false"
                                              styleClass="form-control" />
                             </div>
@@ -169,15 +197,19 @@
                         <!--SPDX identifier-->
                         <div class="form-group">
                             <p:outputLabel for="spdxIdentifierLicenseEdit"
-                                           styleClass="col-sm-3 control-label" indicateRequired="false" >
+                                           styleClass="col-sm-3 control-label"
+                                           indicateRequired="false" >
                                 #{bundle['dashboard.license.licenseSPDXIdentifier']}
                             </p:outputLabel>
                             <div class="col-sm-9">
-                                <p:inputText id="spdxIdentifierLicenseEdit" value="#{LicenseListingPage.licenseForEdit.spdxIdentifier}"
+                                <p:inputText id="spdxIdentifierLicenseEdit"
+                                             value="#{LicenseListingPage.licenseForEdit.spdxIdentifier}"
                                              required="false"
                                              styleClass="form-control" 
                                              validator="#{LicenseListingPage.validateSpdxIdentifier}" />
-                                <p:message id="spdxIdentifierLicenseEdit-errors" for="spdxIdentifierLicenseEdit" display="text"
+                                <p:message id="spdxIdentifierLicenseEdit-errors"
+                                           for="spdxIdentifierLicenseEdit"
+                                           display="text"
                                            styleClass="bg-danger text-danger" />
                             </div>
                         </div>
@@ -185,15 +217,19 @@
                         <!--SPDX url-->
                         <div class="form-group">
                             <p:outputLabel for="spdxUrlLicenseEdit"
-                                           styleClass="col-sm-3 control-label" indicateRequired="false" >
+                                           styleClass="col-sm-3 control-label"
+                                           indicateRequired="false" >
                                 #{bundle['dashboard.license.licenseSPDXUrl']}
                             </p:outputLabel>
                             <div class="col-sm-9">
-                                <p:inputText id="spdxUrlLicenseEdit" value="#{LicenseListingPage.licenseForEdit.spdxUrl}"
+                                <p:inputText id="spdxUrlLicenseEdit"
+                                             value="#{LicenseListingPage.licenseForEdit.spdxUrl}"
                                              required="false"
                                              styleClass="form-control" 
                                              validator="#{LicenseListingPage.validateLicenseUrl}" />
-                                <p:message id="spdxUrlLicenseEdit-errors" for="spdxUrlLicenseEdit" display="text"
+                                <p:message id="spdxUrlLicenseEdit-errors"
+                                           for="spdxUrlLicenseEdit"
+                                           display="text"
                                            styleClass="bg-danger text-danger" />
                             </div>
                         </div>
@@ -201,36 +237,47 @@
                         <!--SPDX other web page-->
                         <div class="form-group">
                             <p:outputLabel for="spdxOtherWebPageLicenseEdit"
-                                           styleClass="col-sm-3 control-label" indicateRequired="false" >
+                                           styleClass="col-sm-3 control-label"
+                                           indicateRequired="false" >
                                 #{bundle['dashboard.license.licenseSPDXOtherWebPage']}
                             </p:outputLabel>
                             <div class="col-sm-9">
-                                <p:inputText id="spdxOtherWebPageLicenseEdit" value="#{LicenseListingPage.licenseForEdit.spdxOtherWebPage}"
+                                <p:inputText id="spdxOtherWebPageLicenseEdit"
+                                             value="#{LicenseListingPage.licenseForEdit.spdxOtherWebPage}"
                                              required="false"
                                              styleClass="form-control" 
                                              validator="#{LicenseListingPage.validateLicenseUrl}" />
-                                <p:message id="spdxOtherWebPageLicenseEdit-errors" for="spdxOtherWebPageLicenseEdit" display="text"
+                                <p:message id="spdxOtherWebPageLicenseEdit-errors"
+                                           for="spdxOtherWebPageLicenseEdit"
+                                           display="text"
                                            styleClass="bg-danger text-danger" />
                             </div>
                         </div>
 
                         <!--licese badge-->
                         <div class="form-group">
-                            <p:outputLabel for="licenseEditFileUpload" styleClass="col-sm-3 control-label" indicateRequired="false"
+                            <p:outputLabel for="licenseEditFileUpload"
+                                           styleClass="col-sm-3 control-label"
+                                           indicateRequired="false"
                                            value="#{bundle['dashboard.license.newLicense.badgeLabel']}"/>
                             <div class="col-sm-9">
                                 <p class="help-block">#{bundle['dashboard.license.fileType.tip']}</p>
-                                <p:fileUpload id="licenseEditFileUpload" label="#{bundle.selectFile}"
+                                <p:fileUpload id="licenseEditFileUpload"
+                                              label="#{bundle.selectFile}"
                                               listener="#{LicenseListingPage.editLicenseImageEvent}"
                                               update="licenseEditFileUpload-errors,previewLicense"
-                                              mode="advanced" skinSimple="true" auto="true"
+                                              mode="advanced"
+                                              skinSimple="true"
+                                              auto="true"
                                               allowTypes="/(\.|\/)(jpg|jpeg|png)$/"
                                               invalidFileMessage="#{bundle['dashboard.license.fileType.invalidExtension']}"
                                               sizeLimit="#{LicenseListingPage.getLicenseIconFileSizeLimit()}"
                                               invalidSizeMessage="#{bundle['dashboard.license.fileType.sizeError']}" />
 
-                                <p:message id="licenseEditFileUpload-errors" for="licenseEditFileUpload" display="text"
-                                            styleClass="bg-danger text-danger" />
+                                <p:message id="licenseEditFileUpload-errors"
+                                           for="licenseEditFileUpload"
+                                           display="text"
+                                           styleClass="bg-danger text-danger" />
                             </div>
 
                         </div>
@@ -238,11 +285,16 @@
                         <!--license badge preview-->
                         <p:fragment id="previewLicense">
                             <div class="form-group">
-                                <p:outputLabel for="licensePreview" styleClass="col-sm-3 control-label" indicateRequired="false"
+                                <p:outputLabel for="licensePreview"
+                                               styleClass="col-sm-3 control-label"
+                                               indicateRequired="false"
                                                value="" />
                                 <div class="col-sm-9">
-                                    <p:graphicImage id="licensePreview" value="#{LicenseListingPage.getLicenseIconForDisplay(LicenseListingPage.licenseForEdit.icon)}" stream="false"
-                                                    rendered="#{not empty LicenseListingPage.licenseForEdit.icon.contentType}" width="81"
+                                    <p:graphicImage id="licensePreview"
+                                                    value="#{LicenseListingPage.getLicenseIconForDisplay(LicenseListingPage.licenseForEdit.icon)}"
+                                                    stream="false"
+                                                    rendered="#{not empty LicenseListingPage.licenseForEdit.icon.contentType}"
+                                                    width="81"
                                                     height="31"/>
                                     <p:commandButton update="previewLicense"
                                                      value="#{bundle['dashboard.license.badge.removeButton']}"
@@ -252,20 +304,27 @@
                             </div>
                         </p:fragment>
                         <!--localized names-->
-                        <ui:repeat value="#{LicenseListingPage.licenseForEdit.localizedNames}" var="localLicense">
+                        <ui:repeat value="#{LicenseListingPage.licenseForEdit.localizedNames}"
+                                   var="localLicense">
                             <div class="form-group">
-                                <p:outputLabel for="localizedName" indicateRequired="false" styleClass="col-sm-3 control-label" >
-                                    #{LicenseListingPage.getLocalizedNameLabel(localLicense)} <span class="glyphicon glyphicon-asterisk text-danger"
-                                                                                                          title="#{bundle.requiredField}" />
+                                <p:outputLabel for="localizedName"
+                                               indicateRequired="false"
+                                               styleClass="col-sm-3 control-label" >
+                                    #{LicenseListingPage.getLocalizedNameLabel(localLicense)}
+                                    <span class="glyphicon glyphicon-asterisk text-danger"
+                                          title="#{bundle.requiredField}" />
                                 </p:outputLabel>
 
                                 <div class="col-sm-9">
                                     <p:inputTextarea id="localizedName"
                                                      value="#{localLicense.text}"
-                                                     required="true" styleClass="form-control"
+                                                     required="true"
+                                                     styleClass="form-control"
                                                      requiredMessage="#{LicenseListingPage.getRequiredMessage(LicenseListingPage.getLocalizedNameLabel(localLicense))}"/>
 
-                                    <p:message id="llocalizedName-errors" for="localizedName" display="text"
+                                    <p:message id="llocalizedName-errors"
+                                               for="localizedName"
+                                               display="text"
                                                styleClass="bg-danger text-danger" />
                                 </div>
                             </div>
@@ -286,12 +345,17 @@
                 </p:fragment>
             </p:dialog>
 
-            <p:dialog modal="true" widgetVar="licenseLocalizedPreview" id="licenseLocalizedPreview"
+            <p:dialog modal="true"
+                      widgetVar="licenseLocalizedPreview"
+                      id="licenseLocalizedPreview"
                       styleClass="disable-scroll"
-                      draggable="false" closable="false" resizable="false">
+                      draggable="false"
+                      closable="false"
+                      resizable="false">
                 <p:outputPanel id="licenseLocalizedPreviewContent">
                     <div style="display: grid; grid-template-columns: repeat(2, 25%); grid-row-gap: 10%;">
-                        <c:forEach items="#{LicenseListingPage.licenseForPreview.localizedNames}" var="localLicense">
+                        <c:forEach items="#{LicenseListingPage.licenseForPreview.localizedNames}"
+                                   var="localLicense">
                             <div style="grid-column: 1;">
                                 <h:outputText value="
                                 #{settingsWrapper.getConfiguredLocaleName(localLicense.locale)}:"/>
@@ -309,31 +373,44 @@
                 </p:outputPanel>
             </p:dialog>
 
-            <p:dialog modal="true" widgetVar="newLicense" id="newLicense" position="center top" dynamic="true"
+            <p:dialog modal="true"
+                      widgetVar="newLicense"
+                      id="newLicense"
+                      position="center top"
+                      dynamic="true"
                       header="#{bundle['dashboard.license.newLicense.add']}">
                 <p:fragment>
-                    <h:form id="licenseNewForm" class="form-horizontal">
-                        <p:focus context="licenseNewForm" rendered="#{facesContext.validationFailed}" />
+                    <h:form id="licenseNewForm"
+                            class="form-horizontal">
+                        <p:focus context="licenseNewForm"
+                                 rendered="#{facesContext.validationFailed}" />
 
                         <div class="form-group">
                             <div class="col-sm-12">
-                                <span class="glyphicon glyphicon-asterisk text-danger" title="#{bundle.requiredField}"/>
+                                <span class="glyphicon glyphicon-asterisk text-danger"
+                                      title="#{bundle.requiredField}"/>
                                 <h:outputText value=" #{bundle['common.forms.asterisk.tip']}"/>
                             </div>
                         </div>
 
                         <!--license universal name-->
                         <div class="form-group">
-                            <p:outputLabel for="nameLicenseNew" styleClass="col-sm-3 control-label" indicateRequired="false" >
-                                #{bundle['dashboard.license.universalLicenseName']} <span class="glyphicon glyphicon-asterisk text-danger" title="#{bundle.requiredField}" />
+                            <p:outputLabel for="nameLicenseNew"
+                                           styleClass="col-sm-3 control-label"
+                                           indicateRequired="false" >
+                                #{bundle['dashboard.license.universalLicenseName']}
+                                <span class="glyphicon glyphicon-asterisk text-danger"
+                                      title="#{bundle.requiredField}" />
                             </p:outputLabel>
                             <div class="col-sm-9">
-                                <p:inputText id="nameLicenseNew" value="#{LicenseListingPage.freshLicense.name}"
+                                <p:inputText id="nameLicenseNew"
+                                             value="#{LicenseListingPage.freshLicense.name}"
                                              required="true"
                                              styleClass="form-control"
                                              requiredMessage="#{LicenseListingPage.getRequiredMessage(bundle['dashboard.license.universalLicenseName'])}" />
 
-                                <p:message id="nameLicenseNew-errors" for="nameLicenseNew" display="text"
+                                <p:message id="nameLicenseNew-errors"
+                                           for="nameLicenseNew" display="text"
                                            styleClass="bg-danger text-danger" />
                             </div>
                         </div>
@@ -341,17 +418,23 @@
                         <!--license url-->
                         <div class="form-group">
                             <p:outputLabel for="urlLicenseNew"
-                                           styleClass="col-sm-3 control-label" indicateRequired="false" >
-                                #{bundle['dashboard.license.licenseURL']} <span class="glyphicon glyphicon-asterisk text-danger" title="#{bundle.requiredField}" />
+                                           styleClass="col-sm-3 control-label"
+                                           indicateRequired="false" >
+                                #{bundle['dashboard.license.licenseURL']}
+                                <span class="glyphicon glyphicon-asterisk text-danger"
+                                      title="#{bundle.requiredField}" />
                             </p:outputLabel>
                             <div class="col-sm-9">
-                                <p:inputText id="urlLicenseNew" value="#{LicenseListingPage.freshLicense.url}"
+                                <p:inputText id="urlLicenseNew"
+                                             value="#{LicenseListingPage.freshLicense.url}"
                                              required="true"
                                              styleClass="form-control"
                                              requiredMessage="#{LicenseListingPage.getRequiredMessage(bundle['dashboard.license.licenseURL'])}"
                                              validator="#{LicenseListingPage.validateLicenseUrl}" />
 
-                                <p:message id="urlLicenseNew-errors" for="urlLicenseNew" display="text"
+                                <p:message id="urlLicenseNew-errors"
+                                           for="urlLicenseNew"
+                                           display="text"
                                            styleClass="bg-danger text-danger" />
                             </div>
                         </div>
@@ -359,11 +442,13 @@
                         <!--SPDX full name-->
                         <div class="form-group">
                             <p:outputLabel for="spdxFullNameLicenseNew"
-                                           styleClass="col-sm-3 control-label" indicateRequired="false" >
+                                           styleClass="col-sm-3 control-label"
+                                           indicateRequired="false" >
                                 #{bundle['dashboard.license.licenseSPDXFullName']}
                             </p:outputLabel>
                             <div class="col-sm-9">
-                                <p:inputText id="spdxFullNameLicenseNew" value="#{LicenseListingPage.freshLicense.spdxFullName}"
+                                <p:inputText id="spdxFullNameLicenseNew"
+                                             value="#{LicenseListingPage.freshLicense.spdxFullName}"
                                              required="false"
                                              styleClass="form-control" />
                             </div>
@@ -372,15 +457,19 @@
                         <!--SPDX identifier-->
                         <div class="form-group">
                             <p:outputLabel for="spdxIdentifierLicenseNew"
-                                           styleClass="col-sm-3 control-label" indicateRequired="false" >
+                                           styleClass="col-sm-3 control-label"
+                                           indicateRequired="false" >
                                 #{bundle['dashboard.license.licenseSPDXIdentifier']}
                             </p:outputLabel>
                             <div class="col-sm-9">
-                                <p:inputText id="spdxIdentifierLicenseNew" value="#{LicenseListingPage.freshLicense.spdxIdentifier}"
+                                <p:inputText id="spdxIdentifierLicenseNew"
+                                             value="#{LicenseListingPage.freshLicense.spdxIdentifier}"
                                              required="false"
                                              styleClass="form-control"
                                              validator="#{LicenseListingPage.validateSpdxIdentifier}" />
-                                <p:message id="spdxIdentifierLicenseNew-errors" for="spdxIdentifierLicenseNew" display="text"
+                                <p:message id="spdxIdentifierLicenseNew-errors"
+                                           for="spdxIdentifierLicenseNew"
+                                           display="text"
                                            styleClass="bg-danger text-danger" />
                             </div>
                         </div>
@@ -388,15 +477,19 @@
                         <!--SPDX url-->
                         <div class="form-group">
                             <p:outputLabel for="spdxUrlLicenseNew"
-                                           styleClass="col-sm-3 control-label" indicateRequired="false" >
+                                           styleClass="col-sm-3 control-label"
+                                           indicateRequired="false" >
                                 #{bundle['dashboard.license.licenseSPDXUrl']}
                             </p:outputLabel>
                             <div class="col-sm-9">
-                                <p:inputText id="spdxUrlLicenseNew" value="#{LicenseListingPage.freshLicense.spdxUrl}"
+                                <p:inputText id="spdxUrlLicenseNew"
+                                             value="#{LicenseListingPage.freshLicense.spdxUrl}"
                                              required="false"
                                              styleClass="form-control"
                                              validator="#{LicenseListingPage.validateLicenseUrl}" />
-                                <p:message id="spdxUrlLicenseNew-errors" for="spdxUrlLicenseNew" display="text"
+                                <p:message id="spdxUrlLicenseNew-errors"
+                                           for="spdxUrlLicenseNew"
+                                           display="text"
                                            styleClass="bg-danger text-danger" />
                             </div>
                         </div>
@@ -404,34 +497,45 @@
                         <!--SPDX other web page-->
                         <div class="form-group">
                             <p:outputLabel for="spdxOtherWebPageLicenseNew"
-                                           styleClass="col-sm-3 control-label" indicateRequired="false" >
+                                           styleClass="col-sm-3 control-label"
+                                           indicateRequired="false" >
                                 #{bundle['dashboard.license.licenseSPDXOtherWebPage']}
                             </p:outputLabel>
                             <div class="col-sm-9">
-                                <p:inputText id="spdxOtherWebPageLicenseNew" value="#{LicenseListingPage.freshLicense.spdxOtherWebPage}"
+                                <p:inputText id="spdxOtherWebPageLicenseNew"
+                                             value="#{LicenseListingPage.freshLicense.spdxOtherWebPage}"
                                              required="false"
                                              styleClass="form-control"
                                              validator="#{LicenseListingPage.validateLicenseUrl}" />
-                                <p:message id="spdxOtherWebPageLicenseNew-errors" for="spdxOtherWebPageLicenseNew" display="text"
+                                <p:message id="spdxOtherWebPageLicenseNew-errors"
+                                           for="spdxOtherWebPageLicenseNew"
+                                           display="text"
                                            styleClass="bg-danger text-danger" />
                             </div>
                         </div>
 
                         <!--license badge-->
                         <div class="form-group">
-                            <p:outputLabel for="licenseNewFileUpload" styleClass="col-sm-3 control-label" indicateRequired="false"
+                            <p:outputLabel for="licenseNewFileUpload"
+                                           styleClass="col-sm-3 control-label"
+                                           indicateRequired="false"
                                            value="#{bundle['dashboard.license.newLicense.badgeLabel']}"/>
                             <div class="col-sm-9">
                                 <p class="help-block">#{bundle['dashboard.license.fileType.tip']}</p>
-                                <p:fileUpload id="licenseNewFileUpload" label="#{bundle.selectFile}"
+                                <p:fileUpload id="licenseNewFileUpload"
+                                              label="#{bundle.selectFile}"
                                               listener="#{LicenseListingPage.uploadImageForNewLicenseEvent}"
                                               update="licenseNewFileUpload-errors,previewNew"
-                                              mode="advanced" skinSimple="true" auto="true"
+                                              mode="advanced"
+                                              skinSimple="true"
+                                              auto="true"
                                               allowTypes="/(\.|\/)(jpg|jpeg|png)$/"
                                               invalidFileMessage="#{bundle['dashboard.license.fileType.invalidExtension']}"
                                               sizeLimit="#{LicenseListingPage.getLicenseIconFileSizeLimit()}"
                                               invalidSizeMessage="#{bundle['dashboard.license.fileType.sizeError']}" />
-                                <p:message id="licenseNewFileUpload-errors" for="licenseNewFileUpload" display="text"
+                                <p:message id="licenseNewFileUpload-errors" 
+                                           for="licenseNewFileUpload"
+                                           display="text"
                                            styleClass="bg-danger text-danger" />
                             </div>
                         </div>
@@ -439,11 +543,16 @@
                         <!--license badge preview-->
                         <p:fragment id="previewNew">
                             <div class="form-group">
-                                <p:outputLabel for="newLicensePreview" styleClass="col-sm-3 control-label" indicateRequired="false"
+                                <p:outputLabel for="newLicensePreview"
+                                               styleClass="col-sm-3 control-label"
+                                               indicateRequired="false"
                                                value="" />
                                 <div class="col-sm-9">
-                                    <p:graphicImage id="newLicensePreview" value="#{LicenseListingPage.getLicenseIconForDisplay(LicenseListingPage.freshLicense.icon)}" stream="false"
-                                                    rendered="#{not empty LicenseListingPage.freshLicense.icon.contentType}" width="81"
+                                    <p:graphicImage id="newLicensePreview"
+                                                    value="#{LicenseListingPage.getLicenseIconForDisplay(LicenseListingPage.freshLicense.icon)}"
+                                                    stream="false"
+                                                    rendered="#{not empty LicenseListingPage.freshLicense.icon.contentType}"
+                                                    width="81"
                                                     height="31"/>
                                     <p:commandButton update="previewNew"
                                                      value="#{bundle['dashboard.license.badge.removeButton']}"
@@ -454,20 +563,27 @@
                         </p:fragment>
 
                         <!--localized names-->
-                        <ui:repeat value="#{LicenseListingPage.freshLicense.localizedNames}" var="localLicense">
+                        <ui:repeat value="#{LicenseListingPage.freshLicense.localizedNames}"
+                                   var="localLicense">
                             <div class="form-group">
-                                <p:outputLabel for="newLocalizedName" indicateRequired="false" styleClass="col-sm-3 control-label" >
-                                    #{LicenseListingPage.getLocalizedNameLabel(localLicense)} <span class="glyphicon glyphicon-asterisk text-danger"
-                                                                                                          title="#{bundle.requiredField}" />
+                                <p:outputLabel for="newLocalizedName"
+                                               indicateRequired="false"
+                                               styleClass="col-sm-3 control-label" >
+                                    #{LicenseListingPage.getLocalizedNameLabel(localLicense)}
+                                    <span class="glyphicon glyphicon-asterisk text-danger"
+                                          title="#{bundle.requiredField}" />
                                 </p:outputLabel>
 
                                 <div class="col-sm-9">
                                     <p:inputTextarea id="newLocalizedName"
                                                      value="#{localLicense.text}"
-                                                     required="true" styleClass="form-control"
+                                                     required="true"
+                                                     styleClass="form-control"
                                                      requiredMessage="#{LicenseListingPage.getRequiredMessage(LicenseListingPage.getLocalizedNameLabel(localLicense))}"/>
 
-                                    <p:message id="newLocalizedName-errors" for="newLocalizedName" display="text"
+                                    <p:message id="newLocalizedName-errors"
+                                               for="newLocalizedName"
+                                               display="text"
                                                styleClass="bg-danger text-danger" />
                                 </div>
                             </div>
