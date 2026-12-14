@@ -394,8 +394,21 @@ public class DatasetFieldType implements Serializable, Comparable<DatasetFieldTy
         }
     }
 
+    /**
+     * Returns true if field type is a controlled vocabulary.
+     *
+     * Note: Implementation on purpose do not check
+     * {@code controlledVocabularyValues.isEmpty()}, but rather use
+     * {@link #allowControlledVocabulary} property. Checking if collection
+     * is empty will cause to obtain the vocabulary values from database
+     * and in some cases the vocabularies can be quite big. For the performance
+     * reason the switch to {@link #allowControlledVocabulary} property was
+     * made. The {@link #allowControlledVocabulary} and {@code isEmpty() check
+     * is the same. That is: if a field allows vocabulary then it always has
+     * some vocabulary assigned.
+     */
     public boolean isControlledVocabulary() {
-        return controlledVocabularyValues != null && !controlledVocabularyValues.isEmpty();
+        return allowControlledVocabulary;
     }
 
     public Collection<SelectItem> getControlledVocabSelectItems(boolean withLocaleSorting) {

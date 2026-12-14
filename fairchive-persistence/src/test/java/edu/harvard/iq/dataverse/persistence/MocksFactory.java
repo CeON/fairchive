@@ -227,6 +227,7 @@ public class MocksFactory {
     public static DatasetFieldType makeControlledVocabDatasetFieldType(String name, boolean allowMultiple, MetadataBlock metadataBlock, String... vocabularyStrValues) {
         final Long id = nextId();
         DatasetFieldType retVal = new DatasetFieldType(name, FieldType.TEXT, allowMultiple);
+        retVal.setAllowControlledVocabulary(true);
         retVal.setControlledVocabularyValues(new ArrayList<>());
         for (String vocabStrValue : vocabularyStrValues) {
             ControlledVocabularyValue vocabValue = new ControlledVocabularyValue(nextId(), vocabStrValue, retVal);

@@ -32,6 +32,7 @@ public class FieldDefaultValueApplierTest {
         // given
         DatasetField df = new DatasetField();
         DatasetFieldType dft = new DatasetFieldType();
+        dft.setAllowControlledVocabulary(true);
         ControlledVocabularyValue cvv1 = new ControlledVocabularyValue(1L, "abc", dft);
         ControlledVocabularyValue cvv2 = new ControlledVocabularyValue(1L, "cba", dft);
         dft.setControlledVocabularyValues(ImmutableList.of(cvv1, cvv2));
