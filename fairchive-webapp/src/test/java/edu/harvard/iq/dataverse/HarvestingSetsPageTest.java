@@ -1,17 +1,23 @@
 package edu.harvard.iq.dataverse;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.Mockito.mockStatic;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
+
+import java.util.ArrayList;
 
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
+import org.mockito.MockedStatic;
 import org.mockito.junit.jupiter.MockitoExtension;
 
 import edu.harvard.iq.dataverse.harvest.server.OAISetServiceBean;
 import edu.harvard.iq.dataverse.harvest.server.OaiSetException;
 import edu.harvard.iq.dataverse.persistence.harvest.OAISet;
+import edu.harvard.iq.dataverse.util.JsfHelper;
 
 @ExtendWith(MockitoExtension.class)
 class HarvestingSetsPageTest {
@@ -50,13 +56,66 @@ class HarvestingSetsPageTest {
         harvestingSetsPage.editSet(givenDefaultSet());
 
         // when & then
-        assertThat(harvestingSetsPage.displayIncludeHarvestedCheckbox()).isFalse();
+        assertThat(harvestingSetsPage.displayIncludeHarvestedCheckbox()).isTrue();
     }
 
     @Test
     void displayIncludeHarvestedCheckbox__viewMode() {
         // when & then
         assertThat(harvestingSetsPage.displayIncludeHarvestedCheckbox()).isFalse();
+    }
+
+    @Test
+    void disableIncludeHarvestedCheckbox__queryNotValidated() {
+        // given
+        harvestingSetsPage.editSet(givenNamedSet(false));
+
+        // when & then
+        assertThat(harvestingSetsPage.disableIncludeHarvestedCheckbox()).isFalse();
+    }
+
+    @Test
+    void disableIncludeHarvestedCheckbox__queryValidated() {
+        // given
+        harvestingSetsPage.editSet(givenNamedSet(false));
+        harvestingSetsPage.setSetQueryValidated(true);
+
+        // when & then
+        assertThat(harvestingSetsPage.disableIncludeHarvestedCheckbox()).isTrue();
+    }
+
+    @Test
+    void disableIncludeHarvestedCheckbox__editDefaultSet() {
+        // given
+        harvestingSetsPage.editSet(givenDefaultSet());
+
+        // when & then
+        assertThat(harvestingSetsPage.disableIncludeHarvestedCheckbox()).isFalse();
+    }
+
+    @Test
+    void disableIncludeHarvestedCheckbox__createAfterEditingDefaultSet() {
+        // given
+        harvestingSetsPage.editSet(givenDefaultSet());
+        harvestingSetsPage.initNewSet(null);
+        harvestingSetsPage.setSetQueryValidated(true);
+
+        // when & then
+        assertThat(harvestingSetsPage.disableIncludeHarvestedCheckbox()).isTrue();
+    }
+
+    @Test
+    void disableIncludeHarvestedCheckbox__setDeletedAfterCancelledEdit() {
+        // given
+        harvestingSetsPage.setConfiguredOAISets(new ArrayList<>());
+        harvestingSetsPage.editSet(givenDefaultSet());
+        harvestingSetsPage.setSelectedSet(givenNamedSet(false));
+        try (MockedStatic<JsfHelper> jsfHelper = mockStatic(JsfHelper.class)) {
+            harvestingSetsPage.deleteSet();
+        }
+
+        // when & then
+        assertThat(harvestingSetsPage.disableIncludeHarvestedCheckbox()).isTrue();
     }
 
     @Test
@@ -72,12 +131,41 @@ class HarvestingSetsPageTest {
     }
 
     @Test
+    void initNewSet__selectedSetCleared() {
+        // given
+        harvestingSetsPage.editSet(givenDefaultSet());
+
+        // when
+        harvestingSetsPage.initNewSet(null);
+
+        // then
+        assertThat(harvestingSetsPage.getSelectedSet()).isNull();
+    }
+
+    @Test
     void editSet__includeHarvested() {
         // when
         harvestingSetsPage.editSet(givenNamedSet(true));
 
         // then
         assertThat(harvestingSetsPage.isNewSetIncludeHarvested()).isTrue();
+    }
+
+    @Test
+    void saveSet__defaultSetIncludeHarvested() {
+        // given
+        OAISet defaultSet = givenDefaultSet();
+        harvestingSetsPage.editSet(defaultSet);
+        harvestingSetsPage.setNewSetIncludeHarvested(true);
+
+        // when
+        try (MockedStatic<JsfHelper> jsfHelper = mockStatic(JsfHelper.class)) {
+            harvestingSetsPage.saveSet(null);
+        }
+
+        // then
+        assertThat(defaultSet.isIncludeHarvested()).isTrue();
+        verify(oaiSetService).save(defaultSet);
     }
 
     @Test

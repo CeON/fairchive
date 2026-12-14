@@ -127,7 +127,8 @@
                         </p:column>
                         <p:column width="31%" class="text-center" headerText="#{bundle['harvestserver.tab.header.definition']}">
                             <h:outputText value="#{oaiSet.definition}" rendered="#{!oaiSet.defaultSet}"/> 
-                            <h:outputText value="#{bundle['harvestserver.tab.col.definition.default']}" rendered="#{oaiSet.defaultSet}"/>
+                            <h:outputText value="#{oaiSet.includeHarvested ? bundle['harvestserver.tab.col.definition.default.all'] : bundle['harvestserver.tab.col.definition.default']}"
+                                          rendered="#{oaiSet.defaultSet}"/>
                             <div jsf:rendered="#{oaiSet.includeHarvested}">
                                 <span class="label label-default">#{bundle['harvestserver.tab.col.definition.harvestedIncluded']}</span>
                             </div>
@@ -220,7 +221,7 @@
                                         <p:message for="setquery"/>
          
                                         <p class="form-control-static" jsf:rendered="#{!harvestingSetsPage.selectedSet.defaultSet and harvestingSetsPage.setQueryValidated}"><h:outputText value="#{harvestingSetsPage.newSetQuery}"/></p>
-                                        <p class="help-block" jsf:rendered="#{harvestingSetsPage.selectedSet.defaultSet}"><h:outputText value="All published datasets"/></p>
+                                        <p class="help-block" jsf:rendered="#{harvestingSetsPage.selectedSet.defaultSet}"><h:outputText value="#{bundle['harvestserver.tab.col.definition.default.all']}"/></p>
                                         <p class="help-block" jsf:rendered="#{!harvestingSetsPage.setQueryValidated}">#{bundle['harvestserver.newSetDialog.setquery.helptext']}</p>
                                         
                                         <p class="help-block" jsf:rendered="#{harvestingSetsPage.setQueryValidated and harvestingSetsPage.setQueryResult gt 0}">
@@ -238,7 +239,7 @@
                                     <div class="col-sm-offset-3 col-sm-8">
                                         <p:selectBooleanCheckbox id="setincludeharvested"
                                                                  value="#{harvestingSetsPage.newSetIncludeHarvested}"
-                                                                 disabled="#{harvestingSetsPage.setQueryValidated}"
+                                                                 disabled="#{harvestingSetsPage.disableIncludeHarvestedCheckbox()}"
                                                                  itemLabel="#{bundle['harvestserver.newSetDialog.includeHarvested']}"/>
                                         <p class="help-block">#{bundle['harvestserver.newSetDialog.includeHarvested.helptext']}</p>
                                     </div>

@@ -19,6 +19,8 @@ import edu.harvard.iq.dataverse.persistence.PersistenceArquillianDeployment;
 
 public class DatasetRepositoryIT extends PersistenceArquillianDeployment {
 
+    private static final long HARVESTED_DATASET_ID = 71L;
+
     @Inject
     private DatasetRepository datasetRepository;
 
@@ -98,6 +100,29 @@ public class DatasetRepositoryIT extends PersistenceArquillianDeployment {
         // then
         assertNotNull(datasetIds);
         assertEquals(0, datasetIds.size());
+    }
+
+    @Test
+    public void findAllIds_includesHarvestedDatasets() {
+        // when
+        List<Long> datasetIds = datasetRepository.findAllIds();
+
+        // then
+        assertThat(datasetIds)
+                .isSorted()
+                .containsAll(datasetRepository.findIdsByNullHarvestedFrom())
+                .contains(HARVESTED_DATASET_ID);
+    }
+
+    @Test
+    public void findIdsByNullHarvestedFrom_excludesHarvestedDatasets() {
+        // when
+        List<Long> datasetIds = datasetRepository.findIdsByNullHarvestedFrom();
+
+        // then
+        assertThat(datasetIds)
+                .isNotEmpty()
+                .doesNotContain(HARVESTED_DATASET_ID);
     }
 
     @Test

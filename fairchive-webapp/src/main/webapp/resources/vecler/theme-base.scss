@@ -1133,6 +1133,12 @@ div.form-col-container.edit-compound-field div.form-col-container.form-hidden-co
 		content: "\e067";
 	}
 
+	/* The icon color shows the focus. The browser's focus ring is mostly
+	   covered by the icon and would leave a stray vertical line. */
+	&.ui-state-focus, &.ui-state-focus .ui-chkbox-icon {
+		outline: none;
+	}
+
 	&.ui-state-focus .ui-chkbox-icon::before {
 		color: $focus-color;
 	}
