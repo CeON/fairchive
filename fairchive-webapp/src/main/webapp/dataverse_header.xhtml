@@ -572,6 +572,9 @@
                     <h:outputText rendered="#{dataverseHeaderFragment.displayDraft()}"
                                   styleClass="label label-warning label-unpublished" 
                                   value="#{bundle['dataverse.draft']}" />
+                    <h:outputText rendered="#{dataverseHeaderFragment.displayInReview()}"
+                                  styleClass="label label-warning label-unpublished" 
+                                  value="#{bundle['dataset.versionUI.inReview']}" />
                 </div>
                 <div jsf:rendered="#{dataverseHeaderFragment.newDataverse}"
                      class="dataverseHeaderCell dataverseHeaderName">
