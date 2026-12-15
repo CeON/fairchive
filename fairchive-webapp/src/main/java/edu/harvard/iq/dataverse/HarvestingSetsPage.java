@@ -213,6 +213,7 @@ public class HarvestingSetsPage implements java.io.Serializable {
         this.newSetDescription = "";
         this.newSetQuery = "";
         this.newSetIncludeHarvested = false;
+        this.selectedSet = null;
 
         this.pageMode = PageMode.CREATE;
         this.setSpecValidated = false;
@@ -292,9 +293,7 @@ public class HarvestingSetsPage implements java.io.Serializable {
         // Note that the nickname is not editable:
         oaiSet.setDefinition(getNewSetQuery());
         oaiSet.setDescription(getNewSetDescription());
-        if (!oaiSet.isDefaultSet()) {
-            oaiSet.setIncludeHarvested(isNewSetIncludeHarvested());
-        }
+        oaiSet.setIncludeHarvested(isNewSetIncludeHarvested());
 
         // will try to save it now:
         boolean success = false;
@@ -421,11 +420,20 @@ public class HarvestingSetsPage implements java.io.Serializable {
     }
 
     /**
-     * The "include harvested records" checkbox is offered for named sets
-     * only: the default set always holds local datasets alone.
+     * The "include harvested records" checkbox is offered for every set,
+     * the default one included.
      */
     public boolean displayIncludeHarvestedCheckbox() {
-        return isCreateMode() || (isEditMode() && selectedSet != null && !selectedSet.isDefaultSet());
+        return isCreateMode() || isEditMode();
+    }
+
+    /**
+     * The checkbox is locked once the query of a named set is validated,
+     * because the number of datasets found depends on it. The default set has
+     * no query to validate, so its checkbox is never locked.
+     */
+    public boolean disableIncludeHarvestedCheckbox() {
+        return isSetQueryValidated() && !isEditingDefaultSet();
     }
 
     public int getSetInfoNumOfDatasets(OAISet oaiSet) {
@@ -579,5 +587,11 @@ public class HarvestingSetsPage implements java.io.Serializable {
                 .forEach(s -> s.setUpdateInProgress(true));
 
         oaiSetService.exportOaiSetAsync(oaiSet);
+    }
+
+    // -------------------- PRIVATE --------------------
+
+    private boolean isEditingDefaultSet() {
+        return isEditMode() && selectedSet != null && selectedSet.isDefaultSet();
     }
 }

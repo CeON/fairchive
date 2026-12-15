@@ -113,11 +113,14 @@ public class OAISetServiceBean implements java.io.Serializable {
                 datasetIds = expandSetQuery(query, managedSet.isIncludeHarvested());
                 exportLogger.info("set query expanded to " + datasetIds.size() + " datasets.");
             } else {
-                // The default set includes all the local, published datasets. 
-                // findIdsByNullHarvestedFrom() will
-                // include the unpublished drafts and deaccessioned ones.
-                // Those will be filtered out further down the line. 
-                datasetIds = datasetRepository.findIdsByNullHarvestedFrom();
+                // The default set includes all the published datasets: the
+                // local ones and, if the set says so, the harvested ones.
+                // Both queries also return the unpublished drafts and
+                // deaccessioned datasets. Those will be filtered out further
+                // down the line.
+                datasetIds = managedSet.isIncludeHarvested()
+                        ? datasetRepository.findAllIds()
+                        : datasetRepository.findIdsByNullHarvestedFrom();
             }
         } catch (OaiSetException ose) {
             throw new RuntimeException("Unable to retrieve dataset ids", ose);

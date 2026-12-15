@@ -5,15 +5,9 @@
  */
 package edu.harvard.iq.dataverse;
 
-import com.google.common.collect.Sets;
-import org.apache.commons.lang3.StringUtils;
-import org.omnifaces.cdi.ViewScoped;
+import static java.util.logging.Level.SEVERE;
+import static org.apache.commons.lang3.StringUtils.isNotEmpty;
 
-import javax.faces.context.FacesContext;
-import javax.inject.Inject;
-import javax.inject.Named;
-import javax.servlet.http.HttpServletRequest;
-import javax.servlet.http.HttpServletResponse;
 import java.io.IOException;
 import java.io.Serializable;
 import java.io.UnsupportedEncodingException;
@@ -22,6 +16,17 @@ import java.util.Map;
 import java.util.Set;
 import java.util.logging.Level;
 import java.util.logging.Logger;
+import java.util.regex.Pattern;
+
+import javax.faces.context.FacesContext;
+import javax.inject.Inject;
+import javax.inject.Named;
+import javax.servlet.http.HttpServletRequest;
+import javax.servlet.http.HttpServletResponse;
+
+import org.omnifaces.cdi.ViewScoped;
+
+import com.google.common.collect.Sets;
 
 /**
  * @author gdurand
@@ -30,7 +35,7 @@ import java.util.logging.Logger;
 @ViewScoped
 @Named
 public class NavigationWrapper implements Serializable {
-
+	
     /**
      * to regenerate the query string, we need to use the parameter map; however this can contain internal POST parameters
      * that we don't want, so we filter through a list of paramters we do allow
@@ -40,6 +45,8 @@ public class NavigationWrapper implements Serializable {
             "id", "alias", "version", "ownerId", "persistentId", "versionId", "datasetId",
             "selectedFileIds", "mode", "dataverseId", "fileId", "datasetVersionId", "guestbookId",
             "q", "types", "sort", "order");
+    
+    private final static Pattern filterQueryPattern = Pattern.compile("fq[0-9]+");
 
     @Inject
     DataverseSession session;
@@ -48,38 +55,42 @@ public class NavigationWrapper implements Serializable {
 
 
     public String getRedirectPage() {
-        return !StringUtils.isEmpty(getPageFromContext()) ? "?redirectPage=" + getPageFromContext() : "";
+        return isNotEmpty(getPageFromContext()) 
+        		? "?redirectPage=".concat(getPageFromContext()) 
+        		: "";
     }
 
     public String getPageFromContext() {
-        if (redirectPage == null) {
-            StringBuilder redirectBuilder = new StringBuilder();
+        if (this.redirectPage == null) {
+            final StringBuilder redirectBuilder = new StringBuilder(200);
 
-            HttpServletRequest req = (HttpServletRequest) FacesContext.getCurrentInstance().getExternalContext().getRequest();
-            redirectBuilder.append(req.getServletPath());
+           final  HttpServletRequest reqest = (HttpServletRequest) FacesContext.
+        		   getCurrentInstance().getExternalContext().getRequest();
+           
+            redirectBuilder.append(reqest.getServletPath());
 
-            if (req.getParameterMap() != null) {
-                StringBuilder queryString = new StringBuilder();
-                for (Map.Entry<String, String[]> entry : req.getParameterMap().entrySet()) {
-                    String name = entry.getKey();
+            if (reqest.getParameterMap() != null) {
+                final StringBuilder queryString = new StringBuilder(200);
+                for (final Map.Entry<String, String[]> entry : reqest.getParameterMap().entrySet()) {
+                    final String name = entry.getKey();
                     if (isAcceptableRedirectParam(name)) {
-                        String value = entry.getValue()[0];
-                        queryString.append(queryString.length() == 0 ? '?' : '&').append(name).append('=').append(value);
+                        final String value = entry.getValue()[0];
+                        queryString.append(queryString.length() == 0 ? '?' : '&').
+                        	append(name).append('=').append(value != null ? value : "");
                     }
                 }
                 redirectBuilder.append(queryString);
             }
 
             try {
-                redirectPage = URLEncoder.encode(redirectBuilder.toString(), "UTF-8");
-
-            } catch (UnsupportedEncodingException ex) {
-                Logger.getLogger(DataverseHeaderFragment.class.getName()).log(Level.SEVERE, null, ex);
-                redirectPage = "";
+                this.redirectPage = URLEncoder.encode(redirectBuilder.toString(), "UTF-8");
+            } catch (final UnsupportedEncodingException ex) {
+                Logger.getLogger(DataverseHeaderFragment.class.getName()).log(SEVERE, null, ex);
+                this.redirectPage = "";
             }
         }
 
-        return redirectPage;
+        return this.redirectPage;
     }
 
     public String notAuthorized() {
@@ -107,11 +118,12 @@ public class NavigationWrapper implements Serializable {
         return "";
     }
 
-    private boolean isAcceptableRedirectParam(String paramName) {
-        return ACCEPTABLE_REDIRECT_PARAMS.contains(paramName) || isFilterQueryParam(paramName);
+    private static boolean isAcceptableRedirectParam(final String paramName) {
+        return ACCEPTABLE_REDIRECT_PARAMS.contains(paramName) || 
+        		isFilterQueryParam(paramName);
     }
 
-    private boolean isFilterQueryParam(String paramName) {
-        return paramName.matches("fq[0-9]+");
+    private static boolean isFilterQueryParam(final String paramName) {
+        return filterQueryPattern.matcher(paramName).matches();
     }
 }

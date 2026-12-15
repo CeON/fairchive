@@ -39,6 +39,15 @@ public class DatasetRepository extends JpaRepository<Long, Dataset> {
                 .getResultList();
     }
 
+    /**
+     * Finds the ids of all the datasets, local and harvested, published
+     * or not, in ascending order.
+     */
+    public List<Long> findAllIds() {
+        return this.em.createQuery("SELECT o.id FROM Dataset o ORDER BY o.id", Long.class)
+                .getResultList();
+    }
+
     public List<Long> findIdsByNullHarvestedFrom() {
         return this.em.createQuery(
                 "SELECT o.id FROM Dataset o WHERE o.harvestedFrom IS null ORDER BY o.id",

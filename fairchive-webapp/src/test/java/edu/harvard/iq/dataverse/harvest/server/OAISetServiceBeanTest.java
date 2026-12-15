@@ -2,6 +2,7 @@ package edu.harvard.iq.dataverse.harvest.server;
 
 import com.google.common.collect.ImmutableMap;
 import com.google.common.collect.Lists;
+import edu.harvard.iq.dataverse.persistence.dataset.DatasetRepository;
 import edu.harvard.iq.dataverse.persistence.harvest.OAIRecordRepository;
 import edu.harvard.iq.dataverse.persistence.harvest.OAISet;
 import edu.harvard.iq.dataverse.persistence.harvest.OAISetRepository;
@@ -25,8 +26,10 @@ import java.io.IOException;
 import java.util.List;
 import java.util.Optional;
 
+import static java.util.Arrays.asList;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -44,6 +47,12 @@ class OAISetServiceBeanTest {
 
     @Mock
     private OAIRecordRepository oaiRecordRepository;
+
+    @Mock
+    private OAIRecordServiceBean oaiRecordService;
+
+    @Mock
+    private DatasetRepository datasetRepository;
 
     @Mock
     private SolrClient solrServer;
@@ -123,6 +132,34 @@ class OAISetServiceBeanTest {
         // then
         verify(oaiRecordRepository).deleteBySetName(SPEC_NAME);
         verify(oaiSetRepository).delete(oaiSet);
+    }
+
+    @Test
+    void exportOaiSetAsync__defaultSetLocalOnly() {
+        // given
+        OAISet defaultSet = givenDefaultSet(false);
+        when(oaiSetRepository.getById(defaultSet.getId())).thenReturn(defaultSet);
+        when(datasetRepository.findIdsByNullHarvestedFrom()).thenReturn(asList(1L, 2L));
+
+        // when
+        oaiSetService.exportOaiSetAsync(defaultSet);
+
+        // then
+        verify(oaiRecordService).updateOaiRecords(eq(OAISet.DEFAULT_SET_SPEC_NAME), eq(asList(1L, 2L)), any());
+    }
+
+    @Test
+    void exportOaiSetAsync__defaultSetIncludeHarvested() {
+        // given
+        OAISet defaultSet = givenDefaultSet(true);
+        when(oaiSetRepository.getById(defaultSet.getId())).thenReturn(defaultSet);
+        when(datasetRepository.findAllIds()).thenReturn(asList(1L, 2L, 3L));
+
+        // when
+        oaiSetService.exportOaiSetAsync(defaultSet);
+
+        // then
+        verify(oaiRecordService).updateOaiRecords(eq(OAISet.DEFAULT_SET_SPEC_NAME), eq(asList(1L, 2L, 3L)), any());
     }
 
     @Test
@@ -218,6 +255,14 @@ class OAISetServiceBeanTest {
     }
 
     // -------------------- PRIVATE --------------------
+
+    private OAISet givenDefaultSet(boolean includeHarvested) {
+        OAISet defaultSet = new OAISet();
+        defaultSet.setId(5L);
+        defaultSet.setSpec(OAISet.DEFAULT_SET_SPEC_NAME);
+        defaultSet.setIncludeHarvested(includeHarvested);
+        return defaultSet;
+    }
 
     private void mockSolrResponse() throws SolrServerException, IOException {
         when(querySanitizer.sanitizeQuery("field:someQuery")).thenReturn("field:sanitizedQuery");
