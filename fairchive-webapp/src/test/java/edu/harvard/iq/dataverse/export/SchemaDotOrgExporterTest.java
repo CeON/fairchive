@@ -538,8 +538,8 @@ public class SchemaDotOrgExporterTest {
         JsonObject json2 = jsonReader2.readObject();
 
         assertEquals("CreativeWork", json2.getJsonObject("license").getString("@type"));
-        assertEquals("Different licenses or terms for individual files", json2.getJsonObject("license").getString("name"));
-        assertNull(json2.getJsonObject("license").getOrDefault("url", null));
+        assertEquals("Different test universal name", json2.getJsonObject("license").getString("name"));
+        assertEquals("some testLicenseUrl", json2.getJsonObject("license").getString("url"));
     }
 
     @Test
@@ -599,9 +599,7 @@ public class SchemaDotOrgExporterTest {
         JsonReader jsonReader2 = Json.createReader(new StringReader(jsonLd));
         JsonObject json2 = jsonReader2.readObject();
 
-        assertEquals("CreativeWork", json2.getJsonObject("license").getString("@type"));
-        assertEquals("Restricted access", json2.getJsonObject("license").getString("name"));
-        assertNull(json2.getJsonObject("license").getOrDefault("url", null));
+        assertNull(json2.getJsonObject("license"));
 
     }
 
@@ -660,9 +658,10 @@ public class SchemaDotOrgExporterTest {
         JsonReader jsonReader2 = Json.createReader(new StringReader(jsonLd));
         JsonObject json2 = jsonReader2.readObject();
 
-        assertEquals("CreativeWork", json2.getJsonObject("license").getString("@type"));
-        assertEquals("All rights reserved", json2.getJsonObject("license").getString("name"));
-        assertNull(json2.getJsonObject("license").getOrDefault("url", null));
+        assertEquals("All Rights Reserved", json2.getString("copyrightNotice"));
+        assertEquals("All Rights Reserved", json2.getJsonArray("distribution").getJsonObject(0).getString("copyrightNotice"));
+        assertEquals("All Rights Reserved", json2.getJsonArray("distribution").getJsonObject(0).getString("copyrightNotice"));
+        assertNull(json2.getJsonObject("license"));
     }
 
     /**

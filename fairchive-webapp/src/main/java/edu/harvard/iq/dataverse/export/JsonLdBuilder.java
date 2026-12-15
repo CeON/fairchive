@@ -7,6 +7,7 @@ import edu.harvard.iq.dataverse.common.MarkupChecker;
 import edu.harvard.iq.dataverse.common.NullSafeJsonBuilder;
 import edu.harvard.iq.dataverse.persistence.datafile.FileMetadata;
 import edu.harvard.iq.dataverse.persistence.datafile.license.FileTermsOfUse;
+import edu.harvard.iq.dataverse.persistence.datafile.license.License;
 import edu.harvard.iq.dataverse.persistence.dataset.DatasetAuthor;
 import edu.harvard.iq.dataverse.persistence.dataset.DatasetField;
 import edu.harvard.iq.dataverse.persistence.dataset.DatasetRelPublication;
@@ -72,6 +73,9 @@ public class JsonLdBuilder {
         JsonObjectBuilder job = Json.createObjectBuilder();
         job.add("@context", "http://schema.org");
         job.add("@type", "Dataset");
+        if(!datasetVersion.getDataset().hasActiveEmbargo()) {
+            job.add("isAccessibleForFree", true);
+        }
         // Note that whenever you use "@id" you should also use "identifier" and vice versa.
         job.add("@id", datasetVersion.getDataset().getPersistentURL());
         job.add("identifier", datasetVersion.getDataset().getPersistentURL());
@@ -213,27 +217,51 @@ public class JsonLdBuilder {
         }
 
         List<FileMetadata> filesMetadata = datasetVersion.getFileMetadatas();
-        JsonObjectBuilder license = Json.createObjectBuilder().add("@type", "CreativeWork");
-
-        if(hasSameTermsForAllFiles(filesMetadata)) {
-            FileTermsOfUse firstFileTerms = filesMetadata.get(0).getTermsOfUse();
-            FileTermsOfUse.TermsOfUseType termsType = firstFileTerms.getTermsOfUseType();
-
-            if(termsType.equals(FileTermsOfUse.TermsOfUseType.LICENSE_BASED)) {
-                license.add("name", firstFileTerms.getLicense().getName());
-                license.add("url", firstFileTerms.getLicense().getUrl());
-            } else if (termsType.equals(FileTermsOfUse.TermsOfUseType.RESTRICTED)) {
-                license.add("name", "Restricted access");
-            } else {
-                license.add("name", "All rights reserved");
+        List<License> dataFileLicenses = getLicenses(filesMetadata);
+        if (!datasetVersion.getDataset().hasActiveEmbargo()) {
+            if (hasOnlyAllRightReserved(filesMetadata)) {
+                job.add("copyrightNotice", "All Rights Reserved");
+            } else if (hasSomeAllRightReserved(filesMetadata)) {
+                job.add("copyrightNotice", "Selected files in this dataset are subject to All Rights Reserved.");
             }
-        } else {
-            license.add("name", "Different licenses or terms for individual files");
+            if (hasOnlyRestrictedAccess(filesMetadata)) {
+                job.add("conditionsOfAccess", "Access to files in this dataset requires submitting an access request through the repository.");
+            } else if (hasSomeRestrictedAccess(filesMetadata)) {
+                job.add("conditionsOfAccess", "Access to selected files in this dataset requires submitting an access request through the repository.");
+            }
+
+            if (!dataFileLicenses.isEmpty()) {
+                JsonArrayBuilder licenseArray = Json.createArrayBuilder();
+
+                for (License datafileLicense:dataFileLicenses) {
+                    JsonObjectBuilder licenseElement = NullSafeJsonBuilder.jsonObjectBuilder();
+                    licenseElement.add("@type", "CreativeWork");
+                    if (StringUtils.isNotEmpty(datafileLicense.getSpdxUrl())) {
+                        licenseElement.add("@id", datafileLicense.getSpdxUrl());
+                    }
+                    if (StringUtils.isNotEmpty(datafileLicense.getSpdxFullName())) {
+                        licenseElement.add("name", datafileLicense.getSpdxFullName());
+                    } else if (StringUtils.isNotEmpty(datafileLicense.getName())) {
+                        licenseElement.add("name", datafileLicense.getName());
+                    }
+                    if (StringUtils.isNotEmpty(datafileLicense.getSpdxIdentifier())) {
+                        licenseElement.add("identifier", datafileLicense.getSpdxIdentifier());
+                    }
+                    if (StringUtils.isNotEmpty(datafileLicense.getSpdxOtherWebPage())) {
+                        licenseElement.add("url", datafileLicense.getSpdxOtherWebPage());
+                    } else if (StringUtils.isNotEmpty(datafileLicense.getUrl())) {
+                    licenseElement.add("url", datafileLicense.getUrl());
+                    }
+                    licenseArray.add(licenseElement);
+                }
+                if (dataFileLicenses.size() > 1) {
+                    job.add("license", licenseArray);
+                } else if (dataFileLicenses.size() == 1) {
+                    job.add("license", licenseArray.build().get(0));
+                }
+            }
         }
-
-        job.add("license", license);
-
-
+        
         job.add("includedInDataCatalog", Json.createObjectBuilder()
                 .add("@type", "DataCatalog")
                 .add("name", datasetVersion.getRootDataverseNameForCitation())
@@ -301,6 +329,33 @@ public class JsonLdBuilder {
                             fileObject.add("contentUrl", systemConfig.getDataverseSiteUrl() + FileUtil.getFileDownloadUrlPath(ApiDownloadType.DEFAULT, fileMetadata.getDataFile().getId(), false));
                         }
                     }
+                    if (!fileMetadata.getTermsOfUse().getTermsOfUseType().equals(FileTermsOfUse.TermsOfUseType.ALL_RIGHTS_RESERVED) 
+                        && fileMetadata.getTermsOfUse().getLicense() != null) {
+                        JsonObjectBuilder fileLicenseObject = NullSafeJsonBuilder.jsonObjectBuilder();
+                        fileLicenseObject.add("@type", "CreativeWork");
+                        if (StringUtils.isNotEmpty(fileMetadata.getTermsOfUse().getLicense().getSpdxUrl())) {
+                            fileLicenseObject.add("@id", fileMetadata.getTermsOfUse().getLicense().getSpdxUrl());
+                        }
+                        if (StringUtils.isNotEmpty(fileMetadata.getTermsOfUse().getLicense().getSpdxFullName())) {
+                            fileLicenseObject.add("name", fileMetadata.getTermsOfUse().getLicense().getSpdxFullName());
+                        } else if (StringUtils.isNotEmpty(fileMetadata.getTermsOfUse().getLicense().getName())) {
+                            fileLicenseObject.add("name", fileMetadata.getTermsOfUse().getLicense().getName());
+                        }
+                        if (StringUtils.isNotEmpty(fileMetadata.getTermsOfUse().getLicense().getSpdxIdentifier())) {
+                            fileLicenseObject.add("identifier", fileMetadata.getTermsOfUse().getLicense().getSpdxIdentifier());
+                        }
+                        if (StringUtils.isNotEmpty(fileMetadata.getTermsOfUse().getLicense().getSpdxOtherWebPage())) {
+                            fileLicenseObject.add("url", fileMetadata.getTermsOfUse().getLicense().getSpdxOtherWebPage());
+                        } else if (StringUtils.isNotEmpty(fileMetadata.getTermsOfUse().getLicense().getUrl())) {
+                            fileLicenseObject.add("url", fileMetadata.getTermsOfUse().getLicense().getUrl());
+                        }
+                        fileObject.add("license", fileLicenseObject);
+                    } else if (fileMetadata.getTermsOfUse().getTermsOfUseType().equals(FileTermsOfUse.TermsOfUseType.ALL_RIGHTS_RESERVED)) {
+                        fileObject.add("copyrightNotice", "All Rights Reserved");
+                    } else if (fileMetadata.getTermsOfUse().getTermsOfUseType().equals(FileTermsOfUse.TermsOfUseType.RESTRICTED)) {
+                        fileObject.add("conditionsOfAccess", "Access to this file requires submitting an access request through the repository.");
+                    }
+                    
                     fileArray.add(fileObject);
                 }
                 job.add("distribution", fileArray);
@@ -378,18 +433,50 @@ public class JsonLdBuilder {
         return descriptions;
     }
 
-    private boolean hasSameTermsForAllFiles(List<FileMetadata> filesMetadata) {
-        if (filesMetadata.isEmpty()) {
-            return false;
-        }
-        FileTermsOfUse firstTermsOfUse = filesMetadata.get(0).getTermsOfUse();
-
+    protected boolean hasOnlyAllRightReserved(List<FileMetadata> filesMetadata) {
         for (FileMetadata fileMetadata : filesMetadata) {
-            if (!dataFileService.isSameTermsOfUse(firstTermsOfUse, fileMetadata.getTermsOfUse())) {
+            if (!fileMetadata.getTermsOfUse().isAllRightsReserved()) {
                 return false;
             }
         }
-
         return true;
+    }
+
+    protected boolean hasSomeAllRightReserved(List<FileMetadata> filesMetadata) {
+        for (FileMetadata fileMetadata : filesMetadata) {
+            if (fileMetadata.getTermsOfUse().isAllRightsReserved()) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    protected boolean hasOnlyRestrictedAccess(List<FileMetadata> filesMetadata) {
+        for (FileMetadata fileMetadata : filesMetadata) {
+            if (!fileMetadata.getTermsOfUse().getTermsOfUseType().equals(FileTermsOfUse.TermsOfUseType.RESTRICTED)) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    protected boolean hasSomeRestrictedAccess(List<FileMetadata> filesMetadata) {
+        for (FileMetadata fileMetadata : filesMetadata) {
+            if (fileMetadata.getTermsOfUse().getTermsOfUseType().equals(FileTermsOfUse.TermsOfUseType.RESTRICTED)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    protected List<License> getLicenses(List<FileMetadata> filesMetadata) {
+        List<License> licenseList = new ArrayList<>();
+        for (FileMetadata fileMetadata : filesMetadata) {
+            if (!fileMetadata.getTermsOfUse().isAllRightsReserved() && fileMetadata.getTermsOfUse().getLicense() != null) {
+                licenseList.add(fileMetadata.getTermsOfUse().getLicense());
+            }
+        }
+        
+        return licenseList.stream().distinct().collect(Collectors.toList());
     }
 }
