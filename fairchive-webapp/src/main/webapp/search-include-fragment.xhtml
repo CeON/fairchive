@@ -465,7 +465,11 @@
 
             <!-- Search Results on tab view: list and map -->
             <ui:fragment rendered="#{SearchIncludeFragment.displaySearchResultTabs()}">
-                <p:tabView id="tabView" 
+                <!-- The tab change request must carry a view state. The
+                     List tab holds a form of its own, so the tab view
+                     cannot sit inside one: it posts this empty form. -->
+                <h:form id="searchResultTabsForm"/>
+                <p:tabView id="tabView"
                            dynamic="true" 
                            cache="true" 
                            activeIndex="#{lastSearchValue.activeTabIndex}" 
@@ -488,7 +492,8 @@
                             DvJS.Geo.SearchResults.addClusteredMarkers('searchResultMap', 'geo', datasetGeoMarkers);
                         </h:outputScript>
                     </p:tab>
-                    <p:ajax event="tabChange" 
+                    <p:ajax event="tabChange"
+                            form="searchResultTabsForm"
                             listener="#{SearchIncludeFragment.onTabChange}" />
                 </p:tabView>
             </ui:fragment>

@@ -347,7 +347,8 @@ public class SearchIncludeFragment {
         // searchResultList contains all grouping/counting logic for search filters
         // so we need to call it also on location tab
         searchResultList();
-        if (lastSearchValue.getActiveTabIndex() == 1) {
+        lastSearchValue.setSearchResultTabsDisplayed(searchResultTabsDisplayable());
+        if (lastSearchValue.getActiveTabIndex() == 1 && displaySearchResultTabs()) {
             searchDatasetLocation();
         }
     }
@@ -467,33 +468,28 @@ public class SearchIncludeFragment {
     }
 
     public void searchDatasetLocation() {
-        String queryToPassToSolr = "";
         try {
-            queryToPassToSolr = StringUtils.isEmpty(query) ? "*" : query;
-
-            List<String> filterQueriesFinal = new ArrayList<>();
-            Optional<String> filterDownToSubtree = getFilterDownToSubtree(dataverse);
-            filterDownToSubtree.ifPresent(filterQueriesFinal::add);
-            filterQueriesFinal.addAll(prepareSpecialFilterQueries(filterQueries));
-
             searchMapResultsList = searchService.searchDatasetLocation(
                 dataverseRequestService.getDataverseRequest(),
-                queryToPassToSolr,
-                filterQueriesFinal
+                getLocationQuery(),
+                prepareLocationFilterQueries()
             );
         } catch (SearchException ex) {
-            String message = String.format("Exception running dataset location search for [%s] with filterQueries %s",
-                    queryToPassToSolr, filterQueries);
-            logger.log(Level.INFO, message, ex);
+            logLocationSearchException("search", ex);
             solrIsDown = true;
             searchException = ex;
             solrErrorEncountered = true;
             errorFromSolr = ex.getMessage();
         }
     }
-    
+
+    /**
+     * Read from the last search rather than computed here: on a tab change
+     * postback JSF evaluates this while decoding, before this request scoped
+     * bean has searched, and a false answer would skip the tab change event.
+     */
     public boolean displaySearchResultTabs() {
-        return settings.isTrueForKey(ShowSearchResultOnMap) && getSearchResultsCount() > 0;
+        return lastSearchValue.isSearchResultTabsDisplayed();
     }
 
     public boolean displaySaveToFileButton() {
@@ -672,6 +668,43 @@ public class SearchIncludeFragment {
     }
 
     // -------------------- PRIVATE --------------------
+
+    private boolean searchResultTabsDisplayable() {
+        return settings.isTrueForKey(ShowSearchResultOnMap)
+                && getSearchResultsCount() > 0
+                && countDatasetLocations() > 0;
+    }
+
+    private long countDatasetLocations() {
+        try {
+            return searchService.countDatasetLocations(
+                dataverseRequestService.getDataverseRequest(),
+                getLocationQuery(),
+                prepareLocationFilterQueries()
+            );
+        } catch (SearchException ex) {
+            // The list results are already in place: only the tabs are lost
+            logLocationSearchException("count", ex);
+            return 0;
+        }
+    }
+
+    private String getLocationQuery() {
+        return StringUtils.isEmpty(query) ? "*" : query;
+    }
+
+    private List<String> prepareLocationFilterQueries() {
+        List<String> filterQueriesFinal = new ArrayList<>();
+        getFilterDownToSubtree(dataverse).ifPresent(filterQueriesFinal::add);
+        filterQueriesFinal.addAll(prepareSpecialFilterQueries(filterQueries));
+        return filterQueriesFinal;
+    }
+
+    private void logLocationSearchException(String operation, SearchException ex) {
+        String message = String.format("Exception running dataset location %s for [%s] with filterQueries %s",
+                operation, getLocationQuery(), filterQueries);
+        logger.log(Level.INFO, message, ex);
+    }
 
     private boolean couldCreateDatasetOrDataverseIfWasAuthenticated() {
         StaticPermissionQuery authenticatedUsersPermissions = permissionService.userOn(AuthenticatedUsers.get(), dataverse);

@@ -13,6 +13,7 @@ import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -170,6 +171,10 @@ public class SearchIncludeFragmentTest {
         when(this.settings.isTrueForKey(ShowSearchResultOnMap)).thenReturn(true);
     }
 
+    private void mockDatasetLocationsCount(long count) throws SearchException {
+        when(this.searchService.countDatasetLocations(any(), anyString(), any())).thenReturn(count);
+    }
+
     private void mockSearchResultsCount(long count) throws SearchException {
         SolrQueryResponse response = responseOf();
         response.setNumResultsFound(count);
@@ -290,14 +295,90 @@ public class SearchIncludeFragmentTest {
         Tab tab = new Tab();
         tab.setId("mapSearchResult");
         when(tabChangeEvent.getTab()).thenReturn(tab);
-        when(this.searchService.search(any(), any(), anyString(), any(), any(), any(),
-                any(), anyInt(), anyInt(), anyBoolean())).thenReturn(responseOf());
+        mockSearchResultOnMapSetting();
+        mockSearchResultsCount(3);
+        mockDatasetLocationsCount(2);
 
         // when
         this.fragment.onTabChange(tabChangeEvent);
 
         // then
         verify(searchService, times(1)).searchDatasetLocation(any(), anyString(), any());
+    }
+
+    @Test
+    public void onTabChange__mapTabWithoutGeolocatedDatasets_skipsLocationSearch() throws SearchException {
+
+        // given
+        TabChangeEvent<?> tabChangeEvent = mock(TabChangeEvent.class);
+        Tab tab = new Tab();
+        tab.setId("mapSearchResult");
+        when(tabChangeEvent.getTab()).thenReturn(tab);
+        mockSearchResultOnMapSetting();
+        mockSearchResultsCount(3);
+        mockDatasetLocationsCount(0);
+
+        // when
+        this.fragment.onTabChange(tabChangeEvent);
+
+        // then
+        verify(searchService, never()).searchDatasetLocation(any(), anyString(), any());
+    }
+
+    @Test
+    public void search__searchResultOnMapOff_doesNotCountDatasetLocations() throws SearchException {
+        // given
+        mockSearchResultsCount(3);
+
+        // when
+        this.fragment.search();
+
+        // then
+        verify(searchService, never()).countDatasetLocations(any(), anyString(), any());
+    }
+
+    @Test
+    public void search__noResults_doesNotCountDatasetLocations() throws SearchException {
+        // given
+        mockSearchResultOnMapSetting();
+        mockSearchResultsCount(0);
+
+        // when
+        this.fragment.search();
+
+        // then
+        verify(searchService, never()).countDatasetLocations(any(), anyString(), any());
+    }
+
+    @Test
+    public void search__searchException_doesNotCountDatasetLocations() throws SearchException {
+        // given
+        mockSearchResultOnMapSetting();
+        when(this.searchService.search(any(), any(), anyString(), any(), any(), any(),
+                any(), anyInt(), anyInt(), anyBoolean())).thenThrow(SearchException.class);
+
+        // when
+        this.fragment.search();
+
+        // then
+        verify(searchService, never()).countDatasetLocations(any(), anyString(), any());
+    }
+
+    @Test
+    public void search__countDatasetLocationsException_hidesTabsAndKeepsListResults() throws SearchException {
+        // given
+        mockSearchResultOnMapSetting();
+        mockSearchResultsCount(3);
+        when(this.searchService.countDatasetLocations(any(), anyString(), any())).thenThrow(SearchException.class);
+
+        // when
+        this.fragment.search();
+
+        // then
+        assertThat(fragment.displaySearchResultTabs()).isFalse();
+        assertThat(fragment.isSolrIsDown()).isFalse();
+        assertThat(fragment.wasSolrErrorEncountered()).isFalse();
+        assertThat(fragment.getSearchResultsCount()).isEqualTo(3);
     }
 
     @Test
@@ -332,6 +413,7 @@ public class SearchIncludeFragmentTest {
         // given
         mockSearchResultOnMapSetting();
         mockSearchResultsCount(0);
+        mockDatasetLocationsCount(2);
         this.fragment.search();
 
         // when
@@ -342,14 +424,47 @@ public class SearchIncludeFragmentTest {
     }
 
     @Test
-    public void displaySearchResultTabs__resultsFound() throws SearchException {
+    public void displaySearchResultTabs__noGeolocatedDatasets() throws SearchException {
         // given
         mockSearchResultOnMapSetting();
         mockSearchResultsCount(3);
+        mockDatasetLocationsCount(0);
         this.fragment.search();
 
         // when
         boolean display = this.fragment.displaySearchResultTabs();
+
+        // then
+        assertThat(display).isFalse();
+    }
+
+    @Test
+    public void displaySearchResultTabs__geolocatedDatasetsFound() throws SearchException {
+        // given
+        mockSearchResultOnMapSetting();
+        mockSearchResultsCount(3);
+        mockDatasetLocationsCount(2);
+        this.fragment.search();
+
+        // when
+        boolean display = this.fragment.displaySearchResultTabs();
+
+        // then
+        assertThat(display).isTrue();
+    }
+
+    @Test
+    public void displaySearchResultTabs__onTabChangePostbackBeforeSearch_keepsLastSearchDecision() throws SearchException {
+        // given
+        mockSearchResultOnMapSetting();
+        mockSearchResultsCount(3);
+        mockDatasetLocationsCount(2);
+        this.fragment.search();
+        SearchIncludeFragment postbackFragment = new SearchIncludeFragment();
+        postbackFragment.lastSearchValue = this.fragment.lastSearchValue;
+
+        // when
+        boolean display = postbackFragment.displaySearchResultTabs();
 
         // then
         assertThat(display).isTrue();
