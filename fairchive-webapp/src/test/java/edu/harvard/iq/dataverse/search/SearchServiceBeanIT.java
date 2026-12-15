@@ -328,6 +328,30 @@ public class SearchServiceBeanIT extends WebappArquillianDeployment {
         assertThat(solrSearchMapResults).isEmpty();
     }
 
+    @Test
+    public void countDatasetLocations_countsDatasetsNotMarkers() throws SearchException {
+
+        // given
+        List<String> filters = Lists.newArrayList("authorName_ss: \"Some author name\"");
+
+        // when
+        long count = searchService.countDatasetLocations(adminDataverseRequest, "*", filters);
+
+        // then: searchDatasetLocation returns 2 markers here, both of one dataset
+        assertThat(count).isEqualTo(1L);
+    }
+
+    @Test
+    public void countDatasetLocations_zeroWithoutGeolocatedMatch() throws SearchException {
+
+        // when
+        long count = searchService.countDatasetLocations(adminDataverseRequest,
+                "doi:10.18150/FK2/MLXK1N", Collections.emptyList());
+
+        // then
+        assertThat(count).isZero();
+    }
+
     // -------------------- PRIVATE --------------------
 
     private void assertContainsFacetCount(FacetCategory actualFacet, String expectedName, long expectedCount) {

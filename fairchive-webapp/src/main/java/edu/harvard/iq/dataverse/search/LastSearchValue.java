@@ -27,6 +27,7 @@ public class LastSearchValue implements Serializable {
     private boolean rootDv;
     private long dataverseId;
     private long activeTabIndex;
+    private boolean searchResultTabsDisplayed;
 
     public List<SolrSearchResult> getSearchResultsList() {
         return this.response != null
@@ -61,6 +62,16 @@ public class LastSearchValue implements Serializable {
         return activeTabIndex;
     }
 
+    /**
+     * Returns whether the last search displayed its results on the List/Map
+     * tabs. Kept here and not in the request scoped fragment because JSF
+     * reads it again while decoding the next postback (a tab change), before
+     * the fragment has searched in that request.
+     */
+    public boolean isSearchResultTabsDisplayed() {
+        return searchResultTabsDisplayed;
+    }
+
 
     public void setResponse(final SolrQueryResponse response) {
         this.response = response;
@@ -78,5 +89,9 @@ public class LastSearchValue implements Serializable {
 
     public void setActiveTabIndex(long activeTabIndex) {
         this.activeTabIndex = activeTabIndex;
+    }
+
+    public void setSearchResultTabsDisplayed(boolean searchResultTabsDisplayed) {
+        this.searchResultTabsDisplayed = searchResultTabsDisplayed;
     }
 }

@@ -620,31 +620,49 @@ public class SearchServiceBean {
     public List<SolrSearchLocationResult> searchDatasetLocation(DataverseRequest dataverseRequest,
                                                                 String query,
                                                                 List<String> filterQueries) throws SearchException {
-        SolrQuery solrQuery = new SolrQuery();
-        List<DatasetFieldType> datasetFields = datasetFieldService.findAllOrderedById();
-        query = querySanitizer.sanitizeQuery(query, datasetFields);
-        solrQuery.setQuery(query);
+        SolrQuery solrQuery = createDatasetLocationQuery(dataverseRequest, query, filterQueries);
         solrQuery.setRows(2000);
-
         setSolrParametersForDatasetLocations(solrQuery);
-        setSolrFiltersForDatasetLocations(solrQuery, dataverseRequest, filterQueries);
 
-        logger.fine("Solr query:" + solrQuery);
-        // -----------------------------------
-        // Make the solr query
-        // -----------------------------------
-        QueryResponse queryResponse;
-        try {
-            queryResponse = solrServer.query(solrQuery);
-        } catch (RemoteSolrException | SolrServerException | IOException ex) {
-            throw new SearchException("Internal Dataverse Search Engine Error", ex);
-        }
-
-        SolrDocumentList docs = queryResponse.getResults();
+        SolrDocumentList docs = queryDatasetLocations(solrQuery);
         return parseSolrDatasetLocationResults(docs);
     }
 
+    /**
+     * Counts the datasets that {@link #searchDatasetLocation} would put on
+     * the map, without fetching them.
+     *
+     * @return the number of datasets with geographic coordinates matching
+     * the query and filter queries that the request's user may see
+     */
+    public long countDatasetLocations(DataverseRequest dataverseRequest,
+                                      String query,
+                                      List<String> filterQueries) throws SearchException {
+        SolrQuery solrQuery = createDatasetLocationQuery(dataverseRequest, query, filterQueries);
+        solrQuery.setRows(0);
+
+        return queryDatasetLocations(solrQuery).getNumFound();
+    }
+
     // -------------------- PRIVATE --------------------
+
+    private SolrQuery createDatasetLocationQuery(DataverseRequest dataverseRequest,
+                                                 String query,
+                                                 List<String> filterQueries) {
+        SolrQuery solrQuery = new SolrQuery();
+        solrQuery.setQuery(querySanitizer.sanitizeQuery(query, datasetFieldService.findAllOrderedById()));
+        setSolrFiltersForDatasetLocations(solrQuery, dataverseRequest, filterQueries);
+        return solrQuery;
+    }
+
+    private SolrDocumentList queryDatasetLocations(SolrQuery solrQuery) throws SearchException {
+        logger.fine("Solr query:" + solrQuery);
+        try {
+            return solrServer.query(solrQuery).getResults();
+        } catch (RemoteSolrException | SolrServerException | IOException ex) {
+            throw new SearchException("Internal Dataverse Search Engine Error", ex);
+        }
+    }
 
     private Long getRootDataverseId() {
         if (rootDataverseId == null) {
