@@ -115,7 +115,7 @@ public class DataciteDOIHarvester implements Harvester {
                 datasetRepository.findHarvestedDatasetStates(harvestingClient.getId()));
         HarvesterResult rs = new HarvesterResult();
 
-        forEachRecord(config, config.getSearchParams(), hdLogger,
+        forEachRecord(config, config.getSearchParams(), hdLogger, new DataciteReadProgress(),
                 record -> harvestRecord(rs, dataverseRequest, harvestingClient, hdLogger, reconciliation, record));
         for (HarvestedDatasetState removed : reconciliation.getRemoved()) {
             removeDataset(rs, harvestingClient, hdLogger, removed);
@@ -131,11 +131,15 @@ public class DataciteDOIHarvester implements Harvester {
      *
      * @param harvestingClientId the client whose datasets are compared, or
      *        null for a client not saved yet, which has none
+     * @param progress where the dry run reports how many records it checked
+     *        of how many, and where it can be stopped; once stopped, it sends
+     *        no further request to DataCite
      * @throws ImportException when the configuration is invalid, or the
      *         search matches more records than it allows, or DataCite cannot
-     *         be read completely
+     *         be read completely, or the dry run was stopped
      */
-    public DataciteDryRunResult dryRun(DataciteHarvesterConfig config, Long harvestingClientId) throws ImportException {
+    public DataciteDryRunResult dryRun(DataciteHarvesterConfig config, Long harvestingClientId,
+                                       DataciteReadProgress progress) throws ImportException {
         validate(config);
         DataciteReconciliation reconciliation = new DataciteReconciliation(harvestingClientId == null
                 ? emptyList()
@@ -144,7 +148,7 @@ public class DataciteDOIHarvester implements Harvester {
 
         Map<String, String> searchParams = new LinkedHashMap<>(config.getSearchParams());
         searchParams.put(FIELDS_PARAM, DRY_RUN_FIELDS);
-        forEachRecord(config, searchParams, logger, record -> countRecord(result, reconciliation, record));
+        forEachRecord(config, searchParams, logger, progress, record -> countRecord(result, reconciliation, record));
         for (HarvestedDatasetState removed : reconciliation.getRemoved()) {
             result.addRemovedDoi(removed.getHarvestIdentifier());
         }
@@ -160,9 +164,9 @@ public class DataciteDOIHarvester implements Harvester {
      *         exception, the {@link ImportException} {@link #dryRun} throws
      */
     @Asynchronous
-    public Future<DataciteDryRunResult> dryRunInBackground(DataciteHarvesterConfig config, Long harvestingClientId)
-            throws ImportException {
-        return new AsyncResult<>(dryRun(config, harvestingClientId));
+    public Future<DataciteDryRunResult> dryRunInBackground(DataciteHarvesterConfig config, Long harvestingClientId,
+                                                           DataciteReadProgress progress) throws ImportException {
+        return new AsyncResult<>(dryRun(config, harvestingClientId, progress));
     }
 
     // -------------------- PRIVATE --------------------
@@ -188,28 +192,44 @@ public class DataciteDOIHarvester implements Harvester {
 
     /**
      * Hands every record DataCite returns for the configuration to the
-     * consumer: those the search matches, then the configured DOIs.
+     * consumer: those the search matches, then the configured DOIs. Reports
+     * its progress, and stops before the next request once it is stopped.
      */
     private void forEachRecord(DataciteHarvesterConfig config, Map<String, String> searchParams, Logger hdLogger,
-                               Consumer<DataCiteFindDoiResponse> consumer) throws ImportException {
-        if (!config.getQueryParams().isEmpty()) {
-            forEachSearchResult(config, searchParams, hdLogger, consumer);
+                               DataciteReadProgress progress, Consumer<DataCiteFindDoiResponse> consumer)
+            throws ImportException {
+        if (config.getQueryParams().isEmpty()) {
+            progress.totalFound(config.getDoiValues().size());
+        } else {
+            forEachSearchResult(config, searchParams, hdLogger, progress, consumer);
         }
         for (DataciteHarvesterConfig.DOIValue doi : config.getDoiValues()) {
-            findDoi(doi, hdLogger).ifPresent(consumer);
+            throwIfStopped(progress);
+            findDoi(doi, hdLogger, progress).ifPresent(consumer);
+            progress.recordsChecked(1);
         }
     }
 
     private void forEachSearchResult(DataciteHarvesterConfig config, Map<String, String> searchParams, Logger hdLogger,
-                                     Consumer<DataCiteFindDoiResponse> consumer) throws ImportException {
+                                     DataciteReadProgress progress, Consumer<DataCiteFindDoiResponse> consumer)
+            throws ImportException {
         String cursor = FIRST_CURSOR;
         while (cursor != null) {
-            DataCiteDoisPage page = searchDois(config, searchParams, cursor);
+            throwIfStopped(progress);
+            DataCiteDoisPage page = searchDois(config, searchParams, cursor, progress);
             if (FIRST_CURSOR.equals(cursor)) {
                 checkTotal(config, page.getMeta().getTotal(), hdLogger);
+                progress.totalFound(page.getMeta().getTotal() + config.getDoiValues().size());
             }
             page.getData().forEach(consumer);
+            progress.recordsChecked(page.getData().size());
             cursor = page.getData().isEmpty() ? null : DataCiteRestApiClient.nextCursor(page).orElse(null);
+        }
+    }
+
+    private static void throwIfStopped(DataciteReadProgress progress) throws ImportException {
+        if (progress.isStopped()) {
+            throw new ImportException("Reading records from DataCite was stopped");
         }
     }
 
@@ -221,10 +241,10 @@ public class DataciteDOIHarvester implements Harvester {
         }
     }
 
-    private DataCiteDoisPage searchDois(DataciteHarvesterConfig config, Map<String, String> searchParams, String cursor)
-            throws ImportException {
+    private DataCiteDoisPage searchDois(DataciteHarvesterConfig config, Map<String, String> searchParams, String cursor,
+                                        DataciteReadProgress progress) throws ImportException {
         try {
-            return dataCiteRestApiClient.searchDois(searchParams, cursor, MAX_PAGE_SIZE);
+            return dataCiteRestApiClient.searchDois(searchParams, cursor, MAX_PAGE_SIZE, progress::isStopped);
         } catch (IOException e) {
             throw new ImportException("DataCite query " + config.getSearchParams() + " failed: " + e.getMessage(), e);
         }
@@ -237,10 +257,11 @@ public class DataciteDOIHarvester implements Harvester {
      *         removed at the source, or mistyped)
      * @throws ImportException when DataCite fails otherwise
      */
-    private Optional<DataCiteFindDoiResponse> findDoi(DataciteHarvesterConfig.DOIValue doi, Logger hdLogger)
-            throws ImportException {
+    private Optional<DataCiteFindDoiResponse> findDoi(DataciteHarvesterConfig.DOIValue doi, Logger hdLogger,
+                                                      DataciteReadProgress progress) throws ImportException {
         try {
-            return Optional.of(dataCiteRestApiClient.findDoiWithRetries(doi.getAuthority(), doi.getId()));
+            return Optional.of(dataCiteRestApiClient.findDoiWithRetries(doi.getAuthority(), doi.getId(),
+                    progress::isStopped));
         } catch (IOException e) {
             if (isNotFound(e)) {
                 hdLogger.info("DOI " + doi.getFull() + " is not findable in DataCite");

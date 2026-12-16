@@ -19,6 +19,7 @@ import java.util.logging.Level;
 import java.util.logging.Logger;
 import java.util.regex.Pattern;
 
+import javax.annotation.PreDestroy;
 import javax.ejb.EJB;
 import javax.faces.application.FacesMessage;
 import javax.faces.component.UIComponent;
@@ -390,6 +391,8 @@ public class HarvestingClientsPage implements java.io.Serializable {
                 })
                 .onFailure(this::handleCreateHarvestingClientFailure);
 
+        // the dialog closes, so the result of a dry run can no longer be shown:
+        cancelDryRun();
         setPageMode(PageMode.VIEW);
     }
 
@@ -430,6 +433,8 @@ public class HarvestingClientsPage implements java.io.Serializable {
                 })
                 .onFailure(this::handleUpdateHarvestingClientFailure);
 
+        // the dialog closes, so the result of a dry run can no longer be shown:
+        cancelDryRun();
         setPageMode(PageMode.VIEW);
     }
 
@@ -613,12 +618,16 @@ public class HarvestingClientsPage implements java.io.Serializable {
      * Starts a dry run of the DataCite configuration as entered in the form,
      * saved or not, against the datasets of the client being edited (none
      * for a new client). The page polls {@link #checkDryRun()} until it ends.
+     * A dry run still in progress is stopped first, so that the page runs
+     * one at a time.
      */
     public void startDryRun() {
         resetDryRun();
+        DataciteReadProgress progress = new DataciteReadProgress();
         try {
             dryRun = dataciteDOIHarvester.dryRunInBackground(dataciteConfigForm.toConfig(),
-                    isEditMode() ? getSelectedClient().getId() : null);
+                    isEditMode() ? getSelectedClient().getId() : null, progress);
+            dryRunProgress = progress;
         } catch (IllegalArgumentException | ImportException e) {
             dryRunError = e.getMessage();
         }
@@ -640,7 +649,39 @@ public class HarvestingClientsPage implements java.io.Serializable {
             dryRunError = e.getMessage();
         } finally {
             dryRun = null;
+            dryRunProgress = null;
         }
+    }
+
+    /**
+     * Stops the dry run in progress, if any: it sends no further request to
+     * DataCite, and the page shows that it was stopped, with no result. A dry
+     * run that has already ended keeps its result, even if the page has not
+     * collected it yet.
+     */
+    public void stopDryRun() {
+        checkDryRun();
+        if (isDryRunInProgress()) {
+            cancelDryRun();
+            dryRunStopped = true;
+        }
+    }
+
+    /**
+     * Stops the dry run in progress when the page is left or the session
+     * ends, as its result can no longer be shown.
+     */
+    @PreDestroy
+    public void preDestroy() {
+        cancelDryRun();
+    }
+
+    /**
+     * Returns true if the dry run in progress knows how many records it
+     * checks, and so can show how many it has checked.
+     */
+    public boolean displayDryRunProgress() {
+        return dryRunProgress != null && dryRunProgress.isTotalKnown();
     }
 
     /**
@@ -756,6 +797,8 @@ public class HarvestingClientsPage implements java.io.Serializable {
     static final int DRY_RUN_REMOVED_SHOWN = 20;
 
     private transient Future<DataciteDryRunResult> dryRun;
+    private transient DataciteReadProgress dryRunProgress;
+    private boolean dryRunStopped;
     private DataciteDryRunResult dryRunResult;
     private String dryRunError;
 
@@ -888,6 +931,20 @@ public class HarvestingClientsPage implements java.io.Serializable {
      */
     public String getDryRunError() {
         return dryRunError;
+    }
+
+    /**
+     * Progress of the dry run in progress; null when there is none.
+     */
+    public DataciteReadProgress getDryRunProgress() {
+        return dryRunProgress;
+    }
+
+    /**
+     * Returns true if the last dry run was stopped before it ended.
+     */
+    public boolean isDryRunStopped() {
+        return dryRunStopped;
     }
 
     /**
@@ -1311,9 +1368,18 @@ public class HarvestingClientsPage implements java.io.Serializable {
     // -------------------- PRIVATE ---------------------
 
     private void resetDryRun() {
-        dryRun = null;
+        cancelDryRun();
+        dryRunStopped = false;
         dryRunResult = null;
         dryRunError = null;
+    }
+
+    private void cancelDryRun() {
+        if (dryRunProgress != null) {
+            dryRunProgress.stop();
+        }
+        dryRun = null;
+        dryRunProgress = null;
     }
 
     private DataciteEnvironment getDataciteEnvironment() {

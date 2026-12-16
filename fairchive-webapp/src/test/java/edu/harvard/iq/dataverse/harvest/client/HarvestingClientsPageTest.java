@@ -940,7 +940,8 @@ public class HarvestingClientsPageTest {
         page.startDryRun();
 
         // then
-        verify(page.dataciteDOIHarvester).dryRunInBackground(any(DataciteHarvesterConfig.class), isNull());
+        verify(page.dataciteDOIHarvester).dryRunInBackground(any(DataciteHarvesterConfig.class), isNull(),
+                any(DataciteReadProgress.class));
         assertThat(page.isDryRunInProgress()).isFalse();
     }
 
@@ -951,7 +952,8 @@ public class HarvestingClientsPageTest {
         harvestingClient.setId(5L);
         page.editClient(harvestingClient);
         page.dataciteDOIHarvester = mock(DataciteDOIHarvester.class);
-        when(page.dataciteDOIHarvester.dryRunInBackground(any(DataciteHarvesterConfig.class), eq(5L)))
+        when(page.dataciteDOIHarvester.dryRunInBackground(any(DataciteHarvesterConfig.class), eq(5L),
+                any(DataciteReadProgress.class)))
                 .thenReturn(new CompletableFuture<>());
 
         // when
@@ -1018,6 +1020,187 @@ public class HarvestingClientsPageTest {
         // then
         assertThat(page.isDryRunInProgress()).isTrue();
         assertThat(page.getDryRunResult()).isNull();
+    }
+
+    @Test
+    public void startDryRun__stopsDryRunInProgress() throws Exception {
+        // given
+        mockDryRun(new CompletableFuture<>());
+        page.startDryRun();
+        DataciteReadProgress first = page.getDryRunProgress();
+
+        // when
+        page.startDryRun();
+
+        // then
+        assertThat(first.isStopped()).isTrue();
+        assertThat(page.getDryRunProgress()).isNotSameAs(first);
+        assertThat(page.isDryRunInProgress()).isTrue();
+    }
+
+    @Test
+    public void stopDryRun__inProgress_stopsItAndShowsStopped() throws Exception {
+        // given
+        mockDryRun(new CompletableFuture<>());
+        page.startDryRun();
+        DataciteReadProgress progress = page.getDryRunProgress();
+
+        // when
+        page.stopDryRun();
+
+        // then
+        assertThat(progress.isStopped()).isTrue();
+        assertThat(page.isDryRunInProgress()).isFalse();
+        assertThat(page.isDryRunStopped()).isTrue();
+        assertThat(page.getDryRunResult()).isNull();
+    }
+
+    @Test
+    public void stopDryRun__noneInProgress_showsNothingStopped() {
+        // when
+        page.stopDryRun();
+
+        // then
+        assertThat(page.isDryRunStopped()).isFalse();
+    }
+
+    @Test
+    public void stopDryRun__resultCollected_keepsResult() throws Exception {
+        // given
+        givenDryRunRemoving(1);
+
+        // when
+        page.stopDryRun();
+
+        // then
+        assertThat(page.isDryRunStopped()).isFalse();
+        assertThat(page.getDryRunResult()).isNotNull();
+    }
+
+    @Test
+    public void stopDryRun__endedButResultNotCollected_keepsResult() throws Exception {
+        // given
+        DataciteDryRunResult result = new DataciteDryRunResult();
+        mockDryRun(CompletableFuture.completedFuture(result));
+        page.startDryRun();
+        DataciteReadProgress progress = page.getDryRunProgress();
+
+        // when
+        page.stopDryRun();
+
+        // then
+        assertThat(page.isDryRunStopped()).isFalse();
+        assertThat(page.getDryRunResult()).isSameAs(result);
+        assertThat(progress.isStopped()).isFalse();
+    }
+
+    @Test
+    public void editClient__stopsDryRunInProgress() throws Exception {
+        // given
+        mockDryRun(new CompletableFuture<>());
+        page.startDryRun();
+        DataciteReadProgress progress = page.getDryRunProgress();
+
+        // when
+        page.editClient(givenDataciteClient());
+
+        // then
+        assertThat(progress.isStopped()).isTrue();
+        assertThat(page.isDryRunInProgress()).isFalse();
+        assertThat(page.isDryRunStopped()).isFalse();
+    }
+
+    @Test
+    public void initNewClient__stopsDryRunInProgress() throws Exception {
+        // given
+        mockDryRun(new CompletableFuture<>());
+        page.startDryRun();
+        DataciteReadProgress progress = page.getDryRunProgress();
+
+        // when
+        page.initNewClient(null);
+
+        // then
+        assertThat(progress.isStopped()).isTrue();
+        assertThat(page.isDryRunInProgress()).isFalse();
+    }
+
+    @Test
+    public void createClient__stopsDryRunInProgress() throws Exception {
+        // given
+        mockEnglishFacesContext();
+        mockCreatedHarvestingClient();
+        mockDryRun(new CompletableFuture<>());
+        page.startDryRun();
+        DataciteReadProgress progress = page.getDryRunProgress();
+        page.setNewNickname("datacite");
+        page.setSelectedDestinationDataverse(new Dataverse());
+
+        // when
+        page.createClient(null);
+
+        // then
+        assertThat(progress.isStopped()).isTrue();
+        assertThat(page.isDryRunInProgress()).isFalse();
+    }
+
+    @Test
+    public void saveClient__stopsDryRunInProgress() throws Exception {
+        // given
+        mockEnglishFacesContextWithFlash();
+        mockUpdatedHarvestingClient();
+        page.editClient(givenDataciteClient());
+        mockDryRunInBackground(new CompletableFuture<>());
+        page.startDryRun();
+        DataciteReadProgress progress = page.getDryRunProgress();
+
+        // when
+        page.saveClient(null);
+
+        // then
+        assertThat(progress.isStopped()).isTrue();
+        assertThat(page.isDryRunInProgress()).isFalse();
+    }
+
+    @Test
+    public void preDestroy__stopsDryRunInProgress() throws Exception {
+        // given
+        mockDryRun(new CompletableFuture<>());
+        page.startDryRun();
+        DataciteReadProgress progress = page.getDryRunProgress();
+
+        // when
+        page.preDestroy();
+
+        // then
+        assertThat(progress.isStopped()).isTrue();
+    }
+
+    @Test
+    public void displayDryRunProgress__noDryRun() {
+        // when & then
+        assertThat(page.displayDryRunProgress()).isFalse();
+    }
+
+    @Test
+    public void displayDryRunProgress__totalNotKnownYet() throws Exception {
+        // given
+        mockDryRun(new CompletableFuture<>());
+        page.startDryRun();
+
+        // when & then
+        assertThat(page.displayDryRunProgress()).isFalse();
+    }
+
+    @Test
+    public void displayDryRunProgress__totalKnown() throws Exception {
+        // given
+        mockDryRun(new CompletableFuture<>());
+        page.startDryRun();
+        page.getDryRunProgress().totalFound(5000);
+
+        // when & then
+        assertThat(page.displayDryRunProgress()).isTrue();
     }
 
     @Test
@@ -1204,8 +1387,13 @@ public class HarvestingClientsPageTest {
     private void mockDryRun(Future<DataciteDryRunResult> dryRun) throws Exception {
         page.initNewDataciteClient(null);
         page.getDataciteConfigForm().setQuery("publicationYear:2023");
+        mockDryRunInBackground(dryRun);
+    }
+
+    private void mockDryRunInBackground(Future<DataciteDryRunResult> dryRun) throws Exception {
         page.dataciteDOIHarvester = mock(DataciteDOIHarvester.class);
-        when(page.dataciteDOIHarvester.dryRunInBackground(any(DataciteHarvesterConfig.class), isNull()))
+        when(page.dataciteDOIHarvester.dryRunInBackground(any(DataciteHarvesterConfig.class), isNull(),
+                any(DataciteReadProgress.class)))
                 .thenReturn(dryRun);
     }
 
