@@ -201,14 +201,30 @@
                         </div>
                     </p:dialog>
 
+                    <!-- stops a DataCite dry run once the dialog showing it is closed: -->
+                    <p:remoteCommand name="stopDataciteDryRun"
+                                     process="@this"
+                                     update="dataciteDryRunPoll dataciteDryRun dataciteDryRunStart"
+                                     action="#{harvestingClientsPage.stopDryRun()}"/>
+
                     <!-- a dialog form for creating a new, or editing an existing harvesting client: -->
                     <p:dialog id="newHarvestingClientDialog" 
                               widgetVar="newHarvestingClientForm"
                               modal="true" 
                               width="85%"
+                              onHide="stopDataciteDryRun()"
                               header="#{harvestingClientsPage.clientDialogTitle}">
                         <p:fragment id="newHarvestingClientDialogContent">
                             <p:focus context="newHarvestingClientDialogContent"/>
+                            <!-- outside the steps, so that a DataCite dry run is still awaited on another step: -->
+                            <h:panelGroup id="dataciteDryRunPoll">
+                                <p:poll interval="3"
+                                        process="@this"
+                                        listener="#{harvestingClientsPage.checkDryRun()}"
+                                        autoStart="#{harvestingClientsPage.dryRunInProgress}"
+                                        stop="#{!harvestingClientsPage.dryRunInProgress}"
+                                        update="dataciteDryRunPoll dataciteDryRun dataciteDryRunStart"/>
+                            </h:panelGroup>
                             <p class="help-block">
                                 #{bundle['harvestclients.newClientDialog.help']}
                             </p>
@@ -617,19 +633,32 @@
                                                        styleClass="btn btn-default"
                                                        title="#{bundle['harvestclients.newClientDialog.datacite.dryRun.tip']}"
                                                        disabled="#{harvestingClientsPage.dryRunInProgress}"
-                                                       update="dataciteDryRun dataciteDryRunStart"
+                                                       update="dataciteDryRunPoll dataciteDryRun dataciteDryRunStart"
                                                        action="#{harvestingClientsPage.startDryRun()}">
                                             <span class="glyphicon glyphicon-eye-open"/> #{bundle['harvestclients.newClientDialog.datacite.dryRun']}
                                         </p:commandLink>
                                         <h:panelGroup id="dataciteDryRun" layout="block">
-                                            <p:poll interval="3"
-                                                    listener="#{harvestingClientsPage.checkDryRun()}"
-                                                    stop="#{!harvestingClientsPage.dryRunInProgress}"
-                                                    update="dataciteDryRun dataciteDryRunStart"
-                                                    rendered="#{harvestingClientsPage.dryRunInProgress}"/>
                                             <p class="help-block"
                                                jsf:rendered="#{harvestingClientsPage.dryRunInProgress}">
-                                                #{bundle['harvestclients.newClientDialog.datacite.dryRun.inProgress']}
+                                                <h:outputText value="#{bundle['harvestclients.newClientDialog.datacite.dryRun.inProgress']}"
+                                                              rendered="#{!harvestingClientsPage.displayDryRunProgress()}"/>
+                                                <h:outputFormat value="#{bundle['harvestclients.newClientDialog.datacite.dryRun.progress']}"
+                                                                rendered="#{harvestingClientsPage.displayDryRunProgress()}">
+                                                    <f:param value="#{harvestingClientsPage.dryRunProgress.checked}"/>
+                                                    <f:param value="#{harvestingClientsPage.dryRunProgress.total}"/>
+                                                </h:outputFormat>
+                                            </p>
+                                            <p:commandLink type="button"
+                                                           id="dataciteDryRunStop"
+                                                           styleClass="btn btn-default"
+                                                           rendered="#{harvestingClientsPage.dryRunInProgress}"
+                                                           update="dataciteDryRunPoll dataciteDryRun dataciteDryRunStart"
+                                                           action="#{harvestingClientsPage.stopDryRun()}">
+                                                <span class="glyphicon glyphicon-stop"/> #{bundle['harvestclients.newClientDialog.datacite.dryRun.stop']}
+                                            </p:commandLink>
+                                            <p class="help-block"
+                                               jsf:rendered="#{harvestingClientsPage.dryRunStopped}">
+                                                #{bundle['harvestclients.newClientDialog.datacite.dryRun.stopped']}
                                             </p>
                                             <h:panelGroup layout="block" styleClass="alert alert-danger"
                                                           rendered="#{not empty harvestingClientsPage.dryRunError}">
