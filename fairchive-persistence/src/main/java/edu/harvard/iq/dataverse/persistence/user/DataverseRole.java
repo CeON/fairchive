@@ -211,6 +211,10 @@ public class DataverseRole implements Serializable, JpaEntity<Long> {
     public boolean hasAny(final Permission p1, final Permission p2) {
     	return has(p1) | has(p2);
     }
+    
+    public boolean hasAny(final Permission p1, final Permission p2, final Permission p3) {
+    	return has(p1) | has(p2) | has(p3);
+    }
 
     public boolean hasPermissionFor(final Class<? extends DvObject> dvObjectClass) {
     	return permissionsStream().anyMatch(p -> p.appliesTo(dvObjectClass));
