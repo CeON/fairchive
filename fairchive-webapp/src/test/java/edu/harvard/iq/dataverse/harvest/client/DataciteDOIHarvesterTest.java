@@ -17,6 +17,7 @@ import org.apache.commons.lang3.RandomStringUtils;
 import org.apache.http.client.HttpResponseException;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.ArgumentCaptor;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.Spy;
@@ -28,6 +29,7 @@ import java.util.Date;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.function.BooleanSupplier;
 import java.util.logging.Logger;
 
 import static java.util.Arrays.asList;
@@ -37,7 +39,9 @@ import static java.util.Collections.singletonMap;
 import static java.util.stream.Collectors.toList;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.assertj.core.api.Assertions.catchThrowable;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.argThat;
@@ -94,7 +98,8 @@ public class DataciteDOIHarvesterTest {
     public void harvest__listedDois() throws ImportException, IOException {
         // given
         for (DataciteHarvesterConfig.DOIValue doi : DOI_REPO) {
-            when(dataCiteRestApiClient.findDoiWithRetries(doi.getAuthority(), doi.getId())).thenReturn(newResponse(doi));
+            when(dataCiteRestApiClient.findDoiWithRetries(eq(doi.getAuthority()), eq(doi.getId()), any()))
+                    .thenReturn(newResponse(doi));
         }
         DataciteHarvesterConfig config = new DataciteHarvesterConfig();
         config.setDois(fullDois(DOI_REPO));
@@ -120,7 +125,7 @@ public class DataciteDOIHarvesterTest {
     public void harvest__listedDoiNotFound() throws ImportException, IOException {
         // given
         DataciteHarvesterConfig.DOIValue hidden = DOI_REPO.get(0);
-        when(dataCiteRestApiClient.findDoiWithRetries(hidden.getAuthority(), hidden.getId()))
+        when(dataCiteRestApiClient.findDoiWithRetries(eq(hidden.getAuthority()), eq(hidden.getId()), any()))
                 .thenThrow(new HttpResponseException(404, "Not Found"));
         DataciteHarvesterConfig config = new DataciteHarvesterConfig();
         config.setDois(singletonList(hidden.getFull()));
@@ -140,7 +145,7 @@ public class DataciteDOIHarvesterTest {
     public void harvest__listedDoiFails() throws IOException {
         // given
         DataciteHarvesterConfig.DOIValue failing = DOI_REPO.get(0);
-        when(dataCiteRestApiClient.findDoiWithRetries(failing.getAuthority(), failing.getId()))
+        when(dataCiteRestApiClient.findDoiWithRetries(eq(failing.getAuthority()), eq(failing.getId()), any()))
                 .thenThrow(new HttpResponseException(503, "Service Unavailable"));
         DataciteHarvesterConfig config = new DataciteHarvesterConfig();
         config.setDois(singletonList(failing.getFull()));
@@ -180,9 +185,9 @@ public class DataciteDOIHarvesterTest {
     @Test
     public void harvest__query() throws ImportException, IOException {
         // given
-        when(dataCiteRestApiClient.searchDois(datasetsOnly(QUERY), "1", 1000))
+        when(dataCiteRestApiClient.searchDois(eq(datasetsOnly(QUERY)), eq("1"), eq(1000), any()))
                 .thenReturn(page(3, "c2", DOI_REPO.get(0), DOI_REPO.get(1)));
-        when(dataCiteRestApiClient.searchDois(datasetsOnly(QUERY), "c2", 1000))
+        when(dataCiteRestApiClient.searchDois(eq(datasetsOnly(QUERY)), eq("c2"), eq(1000), any()))
                 .thenReturn(page(3, null, DOI_REPO.get(2)));
         mockHarvesterConfig(queryConfig());
         mockHarvestedDatasets();
@@ -204,7 +209,7 @@ public class DataciteDOIHarvesterTest {
     @Test
     public void harvest__query_sourceUpdateTime() throws ImportException, IOException {
         // given
-        when(dataCiteRestApiClient.searchDois(datasetsOnly(QUERY), "1", 1000))
+        when(dataCiteRestApiClient.searchDois(eq(datasetsOnly(QUERY)), eq("1"), eq(1000), any()))
                 .thenReturn(page(1, null, DOI_REPO.get(0)));
         mockHarvesterConfig(queryConfig());
         mockHarvestedDatasets();
@@ -220,7 +225,7 @@ public class DataciteDOIHarvesterTest {
     @Test
     public void harvest__query_exceedsMaxRecords() throws IOException {
         // given
-        when(dataCiteRestApiClient.searchDois(datasetsOnly(QUERY), "1", 1000))
+        when(dataCiteRestApiClient.searchDois(eq(datasetsOnly(QUERY)), eq("1"), eq(1000), any()))
                 .thenReturn(page(3, "c2", DOI_REPO.get(0), DOI_REPO.get(1)));
         DataciteHarvesterConfig config = queryConfig();
         config.setMaxRecords(2);
@@ -237,7 +242,7 @@ public class DataciteDOIHarvesterTest {
     @Test
     public void harvest__query_exceedsDefaultMaxRecords() throws IOException {
         // given
-        when(dataCiteRestApiClient.searchDois(datasetsOnly(QUERY), "1", 1000))
+        when(dataCiteRestApiClient.searchDois(eq(datasetsOnly(QUERY)), eq("1"), eq(1000), any()))
                 .thenReturn(page(80000000, "c2", DOI_REPO.get(0)));
         mockHarvesterConfig(queryConfig());
         mockHarvestedDatasets();
@@ -252,9 +257,9 @@ public class DataciteDOIHarvesterTest {
     @Test
     public void harvest__query_emptyPageWithNextCursor() throws ImportException, IOException {
         // given
-        when(dataCiteRestApiClient.searchDois(datasetsOnly(QUERY), "1", 1000))
+        when(dataCiteRestApiClient.searchDois(eq(datasetsOnly(QUERY)), eq("1"), eq(1000), any()))
                 .thenReturn(page(1, "c2", DOI_REPO.get(0)));
-        when(dataCiteRestApiClient.searchDois(datasetsOnly(QUERY), "c2", 1000))
+        when(dataCiteRestApiClient.searchDois(eq(datasetsOnly(QUERY)), eq("c2"), eq(1000), any()))
                 .thenReturn(page(1, "c3"));
         mockHarvesterConfig(queryConfig());
         mockHarvestedDatasets();
@@ -263,14 +268,15 @@ public class DataciteDOIHarvesterTest {
         HarvesterResult result = harvest();
 
         // then
-        verify(dataCiteRestApiClient, never()).searchDois(any(), eq("c3"), eq(1000));
+        verify(dataCiteRestApiClient, never()).searchDois(any(), eq("c3"), eq(1000), any());
         assertThat(result.getNumHarvested()).isEqualTo(1);
     }
 
     @Test
     public void harvest__query_noMatches() throws ImportException, IOException {
         // given
-        when(dataCiteRestApiClient.searchDois(datasetsOnly(QUERY), "1", 1000)).thenReturn(page(0, null));
+        when(dataCiteRestApiClient.searchDois(eq(datasetsOnly(QUERY)), eq("1"), eq(1000), any()))
+                .thenReturn(page(0, null));
         mockHarvesterConfig(queryConfig());
         mockHarvestedDatasets();
 
@@ -286,7 +292,7 @@ public class DataciteDOIHarvesterTest {
     @Test
     public void harvest__query_failedRecord() throws ImportException, IOException {
         // given
-        when(dataCiteRestApiClient.searchDois(datasetsOnly(QUERY), "1", 1000))
+        when(dataCiteRestApiClient.searchDois(eq(datasetsOnly(QUERY)), eq("1"), eq(1000), any()))
                 .thenReturn(page(2, null, DOI_REPO.get(0), DOI_REPO.get(1)));
         doThrow(new ImportException("Boom!")).when(importService)
                 .doImportHarvestedDataset(any(), any(), eq(DOI_REPO.get(0).getFull()), any(DatasetDTO.class), any());
@@ -305,7 +311,7 @@ public class DataciteDOIHarvesterTest {
     public void harvest__query_searchFails() throws IOException {
         // given
         Map<String, String> query = singletonMap("query", "creators.affiliation.name:(\"AGH");
-        when(dataCiteRestApiClient.searchDois(datasetsOnly(query), "1", 1000))
+        when(dataCiteRestApiClient.searchDois(eq(datasetsOnly(query)), eq("1"), eq(1000), any()))
                 .thenThrow(new IOException("status code: 400, reason phrase: Bad Request Lexical error"));
         DataciteHarvesterConfig config = new DataciteHarvesterConfig();
         config.setQueryParams(query);
@@ -321,9 +327,9 @@ public class DataciteDOIHarvesterTest {
     @Test
     public void harvest__query_laterPageFails() throws IOException {
         // given
-        when(dataCiteRestApiClient.searchDois(datasetsOnly(QUERY), "1", 1000))
+        when(dataCiteRestApiClient.searchDois(eq(datasetsOnly(QUERY)), eq("1"), eq(1000), any()))
                 .thenReturn(page(3, "c2", DOI_REPO.get(0)));
-        when(dataCiteRestApiClient.searchDois(datasetsOnly(QUERY), "c2", 1000))
+        when(dataCiteRestApiClient.searchDois(eq(datasetsOnly(QUERY)), eq("c2"), eq(1000), any()))
                 .thenThrow(new IOException("status code: 429, reason phrase: Too Many Requests"));
         mockHarvesterConfig(queryConfig());
         mockHarvestedDatasets(new HarvestedDatasetState(100L, DOI_REPO.get(4).getFull(), date(UPDATED)));
@@ -341,7 +347,7 @@ public class DataciteDOIHarvesterTest {
         Map<String, String> query = new LinkedHashMap<>();
         query.put("affiliation-country", "PL");
         query.put("resource-type-id", "software");
-        when(dataCiteRestApiClient.searchDois(query, "1", 1000))
+        when(dataCiteRestApiClient.searchDois(eq(query), eq("1"), eq(1000), any()))
                 .thenReturn(page(1, null, DOI_REPO.get(0)));
         DataciteHarvesterConfig config = new DataciteHarvesterConfig();
         config.setQueryParams(query);
@@ -358,7 +364,7 @@ public class DataciteDOIHarvesterTest {
     @Test
     public void harvest__unchangedRecord() throws ImportException, IOException {
         // given
-        when(dataCiteRestApiClient.searchDois(datasetsOnly(QUERY), "1", 1000))
+        when(dataCiteRestApiClient.searchDois(eq(datasetsOnly(QUERY)), eq("1"), eq(1000), any()))
                 .thenReturn(page(1, null, DOI_REPO.get(0)));
         mockHarvesterConfig(queryConfig());
         mockHarvestedDatasets(new HarvestedDatasetState(100L, DOI_REPO.get(0).getFull(), date(UPDATED)));
@@ -376,7 +382,7 @@ public class DataciteDOIHarvesterTest {
     @Test
     public void harvest__changedRecord() throws ImportException, IOException {
         // given
-        when(dataCiteRestApiClient.searchDois(datasetsOnly(QUERY), "1", 1000))
+        when(dataCiteRestApiClient.searchDois(eq(datasetsOnly(QUERY)), eq("1"), eq(1000), any()))
                 .thenReturn(page(1, null, DOI_REPO.get(0)));
         mockHarvesterConfig(queryConfig());
         mockHarvestedDatasets(new HarvestedDatasetState(100L, DOI_REPO.get(0).getFull(), date(UPDATED_LATER)));
@@ -394,7 +400,7 @@ public class DataciteDOIHarvesterTest {
     @Test
     public void harvest__changedRecordFails() throws ImportException, IOException {
         // given
-        when(dataCiteRestApiClient.searchDois(datasetsOnly(QUERY), "1", 1000))
+        when(dataCiteRestApiClient.searchDois(eq(datasetsOnly(QUERY)), eq("1"), eq(1000), any()))
                 .thenReturn(page(1, null, DOI_REPO.get(0)));
         doThrow(new ImportException("Boom!")).when(importService)
                 .doImportHarvestedDataset(any(), any(), anyString(), any(DatasetDTO.class), any());
@@ -412,7 +418,7 @@ public class DataciteDOIHarvesterTest {
     @Test
     public void harvest__removedRecord() throws ImportException, IOException {
         // given
-        when(dataCiteRestApiClient.searchDois(datasetsOnly(QUERY), "1", 1000))
+        when(dataCiteRestApiClient.searchDois(eq(datasetsOnly(QUERY)), eq("1"), eq(1000), any()))
                 .thenReturn(page(1, null, DOI_REPO.get(0)));
         mockHarvesterConfig(queryConfig());
         mockHarvestedDatasets(new HarvestedDatasetState(100L, DOI_REPO.get(0).getFull(), date(UPDATED)),
@@ -431,7 +437,8 @@ public class DataciteDOIHarvesterTest {
     @Test
     public void harvest__removalFails() throws ImportException, IOException {
         // given
-        when(dataCiteRestApiClient.searchDois(datasetsOnly(QUERY), "1", 1000)).thenReturn(page(0, null));
+        when(dataCiteRestApiClient.searchDois(eq(datasetsOnly(QUERY)), eq("1"), eq(1000), any()))
+                .thenReturn(page(0, null));
         doThrow(new IllegalStateException("Boom!")).when(deleteHarvestedDatasetsService)
                 .removeHarvestedDatasetByIdInNewTransaction(anyLong());
         mockHarvesterConfig(queryConfig());
@@ -449,8 +456,10 @@ public class DataciteDOIHarvesterTest {
     public void harvest__doiListedAndMatched() throws ImportException, IOException {
         // given
         DataciteHarvesterConfig.DOIValue doi = DOI_REPO.get(0);
-        when(dataCiteRestApiClient.searchDois(datasetsOnly(QUERY), "1", 1000)).thenReturn(page(1, null, doi));
-        when(dataCiteRestApiClient.findDoiWithRetries(doi.getAuthority(), doi.getId())).thenReturn(newResponse(doi));
+        when(dataCiteRestApiClient.searchDois(eq(datasetsOnly(QUERY)), eq("1"), eq(1000), any()))
+                .thenReturn(page(1, null, doi));
+        when(dataCiteRestApiClient.findDoiWithRetries(eq(doi.getAuthority()), eq(doi.getId()), any()))
+                .thenReturn(newResponse(doi));
         DataciteHarvesterConfig config = queryConfig();
         config.setDois(singletonList(doi.getFull()));
         mockHarvesterConfig(config);
@@ -469,7 +478,8 @@ public class DataciteDOIHarvesterTest {
     public void harvest__doiCaseIgnored() throws ImportException, IOException {
         // given
         DataciteHarvesterConfig.DOIValue doi = newDOI("10.18150/abc");
-        when(dataCiteRestApiClient.searchDois(datasetsOnly(QUERY), "1", 1000)).thenReturn(page(1, null, doi));
+        when(dataCiteRestApiClient.searchDois(eq(datasetsOnly(QUERY)), eq("1"), eq(1000), any()))
+                .thenReturn(page(1, null, doi));
         mockHarvesterConfig(queryConfig());
         mockHarvestedDatasets(new HarvestedDatasetState(100L, "10.18150/ABC", date(UPDATED)));
 
@@ -484,7 +494,7 @@ public class DataciteDOIHarvesterTest {
     @Test
     public void dryRun() throws ImportException, IOException {
         // given
-        when(dataCiteRestApiClient.searchDois(dryRunSearch(QUERY), "1", 1000))
+        when(dataCiteRestApiClient.searchDois(eq(dryRunSearch(QUERY)), eq("1"), eq(1000), any()))
                 .thenReturn(page(3, null, DOI_REPO.get(0), DOI_REPO.get(1), DOI_REPO.get(2)));
         when(datasetRepository.findHarvestedDatasetStates(CLIENT_ID)).thenReturn(asList(
                 new HarvestedDatasetState(100L, DOI_REPO.get(1).getFull(), date(UPDATED)),
@@ -492,7 +502,7 @@ public class DataciteDOIHarvesterTest {
                 new HarvestedDatasetState(102L, DOI_REPO.get(3).getFull(), date(UPDATED))));
 
         // when
-        DataciteDryRunResult result = dataciteDOIHarvester.dryRun(queryConfig(), CLIENT_ID);
+        DataciteDryRunResult result = dataciteDOIHarvester.dryRun(queryConfig(), CLIENT_ID, new DataciteReadProgress());
 
         // then
         assertThat(result.getAdded()).isEqualTo(1);
@@ -505,11 +515,11 @@ public class DataciteDOIHarvesterTest {
     @Test
     public void dryRun__unsavedClient() throws ImportException, IOException {
         // given
-        when(dataCiteRestApiClient.searchDois(dryRunSearch(QUERY), "1", 1000))
+        when(dataCiteRestApiClient.searchDois(eq(dryRunSearch(QUERY)), eq("1"), eq(1000), any()))
                 .thenReturn(page(1, null, DOI_REPO.get(0)));
 
         // when
-        DataciteDryRunResult result = dataciteDOIHarvester.dryRun(queryConfig(), null);
+        DataciteDryRunResult result = dataciteDOIHarvester.dryRun(queryConfig(), null, new DataciteReadProgress());
 
         // then
         assertThat(result.getAdded()).isEqualTo(1);
@@ -520,9 +530,121 @@ public class DataciteDOIHarvesterTest {
     @Test
     public void dryRun__invalidConfig() {
         // when & then
-        assertThatThrownBy(() -> dataciteDOIHarvester.dryRun(new DataciteHarvesterConfig(), null))
+        assertThatThrownBy(() -> dataciteDOIHarvester.dryRun(new DataciteHarvesterConfig(), null,
+                new DataciteReadProgress()))
                 .isInstanceOf(ImportException.class)
                 .hasMessage("Invalid DataCite configuration: Missing DOI's or query parameters");
+    }
+
+    @Test
+    public void dryRun__progressCountsSearchResultsAndListedDois() throws ImportException, IOException {
+        // given
+        when(dataCiteRestApiClient.searchDois(eq(dryRunSearch(QUERY)), eq("1"), eq(1000), any()))
+                .thenReturn(page(3, "c2", DOI_REPO.get(0), DOI_REPO.get(1)));
+        when(dataCiteRestApiClient.searchDois(eq(dryRunSearch(QUERY)), eq("c2"), eq(1000), any()))
+                .thenReturn(page(3, null, DOI_REPO.get(2)));
+        mockFoundDoi(DOI_REPO.get(3));
+        DataciteHarvesterConfig config = queryConfig();
+        config.setDois(fullDois(DOI_REPO.subList(3, 4)));
+        DataciteReadProgress progress = new DataciteReadProgress();
+
+        // when
+        dataciteDOIHarvester.dryRun(config, null, progress);
+
+        // then
+        assertThat(progress.getTotal()).isEqualTo(4);
+        assertThat(progress.getChecked()).isEqualTo(4);
+    }
+
+    @Test
+    public void dryRun__listedDoisOnly_totalIsTheirNumber() throws ImportException, IOException {
+        // given
+        mockFoundDoi(DOI_REPO.get(0));
+        mockFoundDoi(DOI_REPO.get(1));
+        DataciteHarvesterConfig config = new DataciteHarvesterConfig();
+        config.setDois(fullDois(DOI_REPO.subList(0, 2)));
+        DataciteReadProgress progress = new DataciteReadProgress();
+
+        // when
+        dataciteDOIHarvester.dryRun(config, null, progress);
+
+        // then
+        assertThat(progress.getTotal()).isEqualTo(2);
+        assertThat(progress.getChecked()).isEqualTo(2);
+    }
+
+    @Test
+    public void dryRun__exceedsMaxRecords_noProgressShown() throws IOException {
+        // given
+        when(dataCiteRestApiClient.searchDois(eq(dryRunSearch(QUERY)), eq("1"), eq(1000), any()))
+                .thenReturn(page(3, "c2", DOI_REPO.get(0), DOI_REPO.get(1)));
+        DataciteHarvesterConfig config = queryConfig();
+        config.setMaxRecords(2);
+        DataciteReadProgress progress = new DataciteReadProgress();
+
+        // when
+        catchThrowable(() -> dataciteDOIHarvester.dryRun(config, null, progress));
+
+        // then
+        assertThat(progress.isTotalKnown()).isFalse();
+    }
+
+    @Test
+    public void dryRun__stoppedDuringPage_readsNoFurtherPage() throws IOException {
+        // given
+        DataciteReadProgress progress = new DataciteReadProgress();
+        when(dataCiteRestApiClient.searchDois(eq(dryRunSearch(QUERY)), eq("1"), eq(1000), any()))
+                .thenAnswer(invocation -> {
+                    progress.stop();
+                    return page(3, "c2", DOI_REPO.get(0), DOI_REPO.get(1));
+                });
+
+        // when
+        Throwable thrown = catchThrowable(() -> dataciteDOIHarvester.dryRun(queryConfig(), null, progress));
+
+        // then
+        assertThat(thrown).isInstanceOf(ImportException.class)
+                .hasMessage("Reading records from DataCite was stopped");
+        verify(dataCiteRestApiClient, never()).searchDois(any(), eq("c2"), anyInt(), any());
+    }
+
+    @Test
+    public void dryRun__stoppedDuringListedDoi_readsNoFurtherDoi() throws IOException {
+        // given
+        DataciteReadProgress progress = new DataciteReadProgress();
+        when(dataCiteRestApiClient.findDoiWithRetries(eq(DOI_REPO.get(0).getAuthority()),
+                eq(DOI_REPO.get(0).getId()), any()))
+                .thenAnswer(invocation -> {
+                    progress.stop();
+                    return newResponse(DOI_REPO.get(0));
+                });
+        DataciteHarvesterConfig config = new DataciteHarvesterConfig();
+        config.setDois(fullDois(DOI_REPO.subList(0, 2)));
+
+        // when
+        Throwable thrown = catchThrowable(() -> dataciteDOIHarvester.dryRun(config, null, progress));
+
+        // then
+        assertThat(thrown).isInstanceOf(ImportException.class)
+                .hasMessage("Reading records from DataCite was stopped");
+        verify(dataCiteRestApiClient, never()).findDoiWithRetries(eq(DOI_REPO.get(1).getAuthority()),
+                eq(DOI_REPO.get(1).getId()), any());
+    }
+
+    @Test
+    public void dryRun__stopPassesStopConditionToSearch() throws ImportException, IOException {
+        // given
+        ArgumentCaptor<BooleanSupplier> stopped = ArgumentCaptor.forClass(BooleanSupplier.class);
+        when(dataCiteRestApiClient.searchDois(eq(dryRunSearch(QUERY)), eq("1"), eq(1000), stopped.capture()))
+                .thenReturn(page(0, null));
+        DataciteReadProgress progress = new DataciteReadProgress();
+        dataciteDOIHarvester.dryRun(queryConfig(), null, progress);
+
+        // when
+        progress.stop();
+
+        // then
+        assertThat(stopped.getValue().getAsBoolean()).isTrue();
     }
 
     // -------------------- PRIVATE --------------------
@@ -559,6 +681,11 @@ public class DataciteDOIHarvesterTest {
         Map<String, String> search = datasetsOnly(query);
         search.put("fields[dois]", "doi,updated");
         return search;
+    }
+
+    private void mockFoundDoi(DataciteHarvesterConfig.DOIValue doi) throws IOException {
+        when(dataCiteRestApiClient.findDoiWithRetries(eq(doi.getAuthority()), eq(doi.getId()), any()))
+                .thenReturn(newResponse(doi));
     }
 
     private void mockHarvesterConfig(DataciteHarvesterConfig config) {
