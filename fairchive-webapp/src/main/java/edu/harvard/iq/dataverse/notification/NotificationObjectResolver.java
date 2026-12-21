@@ -12,6 +12,7 @@ import static edu.harvard.iq.dataverse.persistence.user.NotificationType.GRANTFI
 import static edu.harvard.iq.dataverse.persistence.user.NotificationType.MAPLAYERDELETEFAILED;
 import static edu.harvard.iq.dataverse.persistence.user.NotificationType.MAPLAYERUPDATED;
 import static edu.harvard.iq.dataverse.persistence.user.NotificationType.PUBLISHEDDS;
+import static edu.harvard.iq.dataverse.persistence.user.NotificationType.PUBLISHEDDV;
 import static edu.harvard.iq.dataverse.persistence.user.NotificationType.REJECTFILEACCESS;
 import static edu.harvard.iq.dataverse.persistence.user.NotificationType.REJECTFILEACCESSINFO;
 import static edu.harvard.iq.dataverse.persistence.user.NotificationType.REQUESTFILEACCESS;
@@ -110,6 +111,7 @@ public class NotificationObjectResolver {
                 break;
             case SUBMITTEDDV:
             case RETURNEDDV:
+            case PUBLISHEDDV:
             	this.dataverseVersionRepository.findById(objectId)
             		.map(DataverseVersion::getDataverse)
             		.ifPresent(visitor::handleDataverse);

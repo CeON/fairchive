@@ -27,7 +27,7 @@ public class DatasetDeaccessionService {
 
     private static final Logger log = LoggerFactory.getLogger(DatasetDeaccessionService.class);
 
-    @PersistenceContext
+    @PersistenceContext(unitName = "VDCNet-ejbPU")
     private EntityManager em;
 
     @Inject

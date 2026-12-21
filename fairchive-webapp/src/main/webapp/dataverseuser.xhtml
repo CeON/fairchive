@@ -429,6 +429,19 @@
                                                 </o:param>
                                             </h:outputFormat>
                                         </ui:fragment>
+                                         <ui:fragment rendered="#{item.type == 'PUBLISHEDDV'}">
+                                            <h:outputFormat value="#{bundle['notification.wasPublished']}" 
+                                                            escape="false">
+                                                <o:param>
+                                                    <a href="/dataverse/#{item.theObject.getAlias()}&amp;faces-redirect=true" 
+                                                       title="#{item.theObject.getDisplayName()}">#{item.theObject.getDisplayName()}</a>
+                                                </o:param>
+                                                <o:param>
+                                                    <a href="/dataverse/#{item.theObject.getOwner().getAlias()}" 
+                                                       title="#{item.theObject.getOwner().getDisplayName()}">#{item.theObject.getOwner().getDisplayName()}</a>
+                                                </o:param>
+                                            </h:outputFormat>
+                                        </ui:fragment>
                                         <ui:fragment rendered="#{item.type == 'REQUESTFILEACCESS'}">
                                             <h:outputFormat value="#{bundle['notification.requestFileAccess']}"
                                                             escape="false">
