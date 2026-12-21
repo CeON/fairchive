@@ -1125,6 +1125,17 @@ function handleResizeDialog(dialogElement) {
 }
 
 /*
+ * Centers an open dialog again when content added to it has pushed its bottom, and the buttons there, below the window
+ */
+function keepDialogInWindow(widgetVar) {
+    var dialog = PF(widgetVar);
+
+    if (dialog.jq[0].getBoundingClientRect().bottom > window.innerHeight) {
+        dialog.initPosition();
+    }
+}
+
+/*
  * fixes body style attribute being set incorrectly and/or nor removed when closing modal
  */
 function fixBodyWidth(dialogElement) {

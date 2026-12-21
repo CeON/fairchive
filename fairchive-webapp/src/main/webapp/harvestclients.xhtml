@@ -223,7 +223,8 @@
                                         listener="#{harvestingClientsPage.checkDryRun()}"
                                         autoStart="#{harvestingClientsPage.dryRunInProgress}"
                                         stop="#{!harvestingClientsPage.dryRunInProgress}"
-                                        update="dataciteDryRunPoll dataciteDryRun dataciteDryRunStart"/>
+                                        update="dataciteDryRunPoll dataciteDryRun dataciteDryRunStart"
+                                        oncomplete="keepDialogInWindow('newHarvestingClientForm')"/>
                             </h:panelGroup>
                             <p class="help-block">
                                 #{bundle['harvestclients.newClientDialog.help']}
@@ -634,6 +635,7 @@
                                                        title="#{bundle['harvestclients.newClientDialog.datacite.dryRun.tip']}"
                                                        disabled="#{harvestingClientsPage.dryRunInProgress}"
                                                        update="dataciteDryRunPoll dataciteDryRun dataciteDryRunStart"
+                                                       oncomplete="keepDialogInWindow('newHarvestingClientForm')"
                                                        action="#{harvestingClientsPage.startDryRun()}">
                                             <span class="glyphicon glyphicon-eye-open"/> #{bundle['harvestclients.newClientDialog.datacite.dryRun']}
                                         </p:commandLink>
