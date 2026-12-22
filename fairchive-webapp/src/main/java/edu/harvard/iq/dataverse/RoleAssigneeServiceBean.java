@@ -114,6 +114,11 @@ public class RoleAssigneeServiceBean {
         return this.roleAssignmentRepository.findAssignmentFor(roleAssigneeIdentifier, 
         		definitionPointId, roleId);
     }
+    
+    public List<AuthenticatedUser> getExplicitUsers(final String assigneeIdentifier) {
+    	
+    	return getExplicitUsers(getRoleAssignee(assigneeIdentifier));
+    }
 
     public List<AuthenticatedUser> getExplicitUsers(final RoleAssignee ra) {
         final List<AuthenticatedUser> result = new ArrayList<>();

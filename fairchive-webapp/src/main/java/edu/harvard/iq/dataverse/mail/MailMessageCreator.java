@@ -444,7 +444,7 @@ public class MailMessageCreator {
                         notificationsEmailLanguage,
                         version.getDataverse().getDisplayName(),
                         getDataverseLink(version.getDataverse()),
-                        version.getDataverse().getOwner().getDisplayName(),
+                        version.getDataverse().isNotRoot() ? version.getDataverse().getOwner().getDisplayName() : "", 
                         getDataverseLink(version.getDataverse().getOwner()));
             case SUBMITTEDDV:
                 final AuthenticatedUser requestor = findRequestor(
@@ -661,7 +661,9 @@ public class MailMessageCreator {
     }
 
     private String getDataverseLink(final Dataverse dataverse) {
-        return systemConfig.getDataverseSiteUrl() + "/dataverse/" + dataverse.getAlias();
+        return  dataverse != null
+        		? systemConfig.getDataverseSiteUrl() + "/dataverse/" + dataverse.getAlias()
+        		: "";
     }
 
     private String getNumberOfUsersRequestingForFileAccess(Dataset dataset) {

@@ -2,6 +2,7 @@ package edu.harvard.iq.dataverse.engine.command.impl;
 
 import static edu.harvard.iq.dataverse.persistence.dataverse.DataverseLock.Reason.InReview;
 import static edu.harvard.iq.dataverse.persistence.dataverse.DataverseVersion.State.RELEASED;
+import static java.time.Instant.now;
 
 import java.sql.Timestamp;
 import java.util.Date;
@@ -12,6 +13,7 @@ import edu.harvard.iq.dataverse.engine.command.DataverseRequest;
 import edu.harvard.iq.dataverse.engine.command.RequiredPermissions;
 import edu.harvard.iq.dataverse.engine.command.exception.IllegalCommandException;
 import edu.harvard.iq.dataverse.notification.NotificationObjectType;
+import edu.harvard.iq.dataverse.persistence.DvObject;
 import edu.harvard.iq.dataverse.persistence.dataverse.Dataverse;
 import edu.harvard.iq.dataverse.persistence.user.AuthenticatedUser;
 import edu.harvard.iq.dataverse.persistence.user.NotificationType;
@@ -56,6 +58,9 @@ public class PublishDataverseCommand extends AbstractCommand<Dataverse> {
         context.dataverseVersions().save(this.dataverse.getLatestVersion());
         this.dataverse.removeLocks(InReview);
         this.dataverse = context.dataverses().save(this.dataverse);
+        
+        notifyUsersDatasetPublish(context, this.dataverse);
+        
         /**
          * @todo consider also
          * ctxt.solrIndex().indexPermissionsOnSelfAndChildren(savedDataverse.getId());
@@ -74,6 +79,7 @@ public class PublishDataverseCommand extends AbstractCommand<Dataverse> {
      * published it can be accessed by anyone
      */
     private void sendAssignRoleNotifications(CommandContext ctxt) {
+    	
         ctxt.roles().directRoleAssignments(dataverse).stream()
             .filter(ra -> !ra.has(Permission.ViewUnpublishedDataverse))
             .flatMap(ra -> ctxt.roleAssignees().getExplicitUsers(ctxt.roleAssignees().getRoleAssignee(ra.getAssigneeIdentifier())).stream())
@@ -81,5 +87,20 @@ public class PublishDataverseCommand extends AbstractCommand<Dataverse> {
             .forEach(au -> ctxt.notifications().sendNotificationWithEmail(
                                 au, new Timestamp(new Date().getTime()), NotificationType.ASSIGNROLE,
                                 dataverse.getId(), NotificationObjectType.DATAVERSE));
+    }
+    
+    private void notifyUsersDatasetPublish(final CommandContext context, 
+    		final DvObject subject) {
+    	
+    	final Long dataverseVersionId = this.dataverse.getLatestVersion().getId();
+    	final Timestamp timestamp = Timestamp.from(now());
+    	
+        context.roles().rolesAssignments(subject).stream()
+                .filter(ra -> ra.hasAny(Permission.EditDataverse, Permission.PartialEditDataverse, Permission.PublishDataverse))
+                .flatMap(ra -> context.roleAssignees().getExplicitUsers(ra.getAssigneeIdentifier()).stream())
+                .distinct() // prevent double-send
+                .forEach(au -> context.notifications().sendNotificationWithEmail(
+                		au, timestamp, NotificationType.PUBLISHEDDV, 
+                		dataverseVersionId, NotificationObjectType.DATAVERSE_VERSION));
     }
 }

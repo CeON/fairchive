@@ -130,6 +130,10 @@ public class RoleAssignment implements java.io.Serializable, JpaEntity<Long> {
     public boolean hasAny(final Permission p1, final Permission p2) {
     	return this.role.hasAny(p1, p2);
     }
+    
+    public boolean hasAny(final Permission p1, final Permission p2, final Permission p3) {
+    	return this.role.hasAny(p1, p2, p3);
+    }
 
     @Override
     public int hashCode() {
