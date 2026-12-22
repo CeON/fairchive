@@ -169,7 +169,9 @@ public class ConfirmEmailServiceBean {
      * @return true if verified, false otherwise
      */
     public boolean hasVerifiedEmail(AuthenticatedUser user) {
-        boolean hasTimestamp = user.getEmailConfirmed() != null;
+    	
+    	this.em.refresh(user);       
+    	boolean hasTimestamp = user.getEmailConfirmed() != null;
         boolean hasNoStaleVerificationTokens = findSingleConfirmEmailDataByUser(user) == null;
         boolean isVerifiedByAuthProvider = authenticationService.lookupProvider(user).isEmailVerified();
 
