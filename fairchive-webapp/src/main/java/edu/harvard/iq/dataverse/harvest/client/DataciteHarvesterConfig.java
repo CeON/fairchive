@@ -5,26 +5,39 @@ import com.google.gson.JsonParseException;
 import edu.harvard.iq.dataverse.persistence.harvest.HarvestingClient;
 import io.vavr.control.Option;
 
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
+import java.util.Set;
+import java.util.regex.Pattern;
 
 import static java.util.Arrays.asList;
 import static java.util.Collections.emptyList;
 import static java.util.Collections.emptyMap;
 import static java.util.Collections.singletonList;
 import static java.util.stream.Collectors.toList;
+import static java.util.stream.Collectors.toSet;
 import static org.apache.commons.lang3.StringUtils.isBlank;
+import static org.apache.commons.lang3.StringUtils.trimToEmpty;
 
 /**
- * Configuration of a DataCite harvesting client: the DOIs it imports and the
- * DataCite search whose matches it imports. Stored with the client as JSON
+ * Configuration of a DataCite harvesting client: the DOIs it imports, the
+ * DataCite search whose matches it imports, and the DOIs it never imports.
+ * Stored with the client as JSON
  * ({@link HarvestingClient#getHarvesterConfig()}), read by the DataCite
  * harvester on every run.
  */
 public class DataciteHarvesterConfig {
 
     private static final String DOI_PART_SEPARATOR = "/";
+
+    /**
+     * What may precede a DOI given as a link or with its scheme:
+     * {@code https://doi.org/}, {@code http://dx.doi.org/}, {@code doi:}.
+     */
+    private static final Pattern DOI_PREFIX = Pattern.compile("^(?i)(https?://(dx\\.)?doi\\.org/|doi:)");
 
     /**
      * Prefix of the DataCite paging parameters ({@code page[size]},
@@ -56,6 +69,8 @@ public class DataciteHarvesterConfig {
 
     private List<String> dois;
 
+    private List<String> excludedDois;
+
     private Map<String, String> queryParams;
 
     private List<String> resourceTypes;
@@ -69,6 +84,16 @@ public class DataciteHarvesterConfig {
      */
     public List<String> getDois() {
         return Option.of(dois).getOrElse(emptyList());
+    }
+
+    /**
+     * Full DOIs never imported, even if the search matches them, each as
+     * {@code <authority>/<id>}; a dataset harvested earlier from one of them
+     * is removed by the next harvest. Applied to the records DataCite
+     * returns, never sent to DataCite, and compared regardless of case.
+     */
+    public List<String> getExcludedDois() {
+        return excludedDois == null ? emptyList() : excludedDois;
     }
 
     /**
@@ -101,7 +126,8 @@ public class DataciteHarvesterConfig {
      * the limit. {@value #DEFAULT_MAX_RECORDS} when the configuration sets
      * none, so that a mistaken query (DataCite ignores a parameter name it
      * does not know, which widens the search) cannot import a large part of
-     * DataCite.
+     * DataCite. The {@link #getExcludedDois() excluded DOIs} the search
+     * matches count as well.
      */
     public int getMaxRecords() {
         return Option.of(maxRecords).getOrElse(DEFAULT_MAX_RECORDS);
@@ -119,7 +145,9 @@ public class DataciteHarvesterConfig {
     // -------------------- LOGIC --------------------
 
     /**
-     * Reads the configuration stored with a client.
+     * Reads the configuration stored with a client. The DOIs lose the
+     * surrounding spaces and a {@code https://doi.org/} or {@code doi:}
+     * prefix, and one listed twice, regardless of case, is kept once.
      *
      * @throws IllegalArgumentException when the JSON is blank or malformed
      */
@@ -128,7 +156,10 @@ public class DataciteHarvesterConfig {
             throw new IllegalArgumentException("Missing DataCite harvester configuration");
         }
         try {
-            return new Gson().fromJson(json, DataciteHarvesterConfig.class);
+            DataciteHarvesterConfig config = new Gson().fromJson(json, DataciteHarvesterConfig.class);
+            config.setDois(config.dois);
+            config.setExcludedDois(config.excludedDois);
+            return config;
         } catch (JsonParseException e) {
             throw new IllegalArgumentException("Malformed DataCite harvester configuration: " + e.getMessage(), e);
         }
@@ -167,10 +198,11 @@ public class DataciteHarvesterConfig {
     }
 
     /**
-     * Rejects a configuration that lists neither DOIs nor a search, a DOI
-     * without a slash, a paging parameter (the harvester pages itself), a
-     * blank search value, a {@code maxRecords} below 1 or given without a
-     * search (it limits only the search, never the listed DOIs), and, when
+     * Rejects a configuration that lists neither DOIs to import nor a search,
+     * a DOI without a slash, a DOI both to import and to exclude, a paging
+     * parameter (the harvester pages itself), a blank search value, a
+     * {@code maxRecords} below 1 or given without a search (it limits only
+     * the search, never the listed DOIs), and, when
      * there is a search, an empty or unknown resource type list (DataCite
      * matches nothing for an unknown type, so a harvest would remove every
      * dataset of the client) and resource types given both in their own
@@ -180,6 +212,8 @@ public class DataciteHarvesterConfig {
      * names are not checked otherwise: note that DataCite silently ignores a
      * name it does not know.
      *
+     * @throws DataciteConflictingDoisException when DOIs are both to import
+     *         and to exclude
      * @throws IllegalArgumentException naming the first problem found
      */
     public void validate() {
@@ -187,6 +221,8 @@ public class DataciteHarvesterConfig {
             throw new IllegalArgumentException("Missing DOI's or query parameters");
         }
         getDoiValues();
+        getExcludedDois().forEach(DOIValue::new);
+        validateNoConflictingDois();
         for (Map.Entry<String, String> param : getQueryParams().entrySet()) {
             if (param.getKey().startsWith(PAGING_PARAM_PREFIX)) {
                 throw new IllegalArgumentException("DataCite paging parameter not allowed, the harvester pages itself: "
@@ -211,6 +247,37 @@ public class DataciteHarvesterConfig {
 
     private boolean hasNothingToHarvest() {
         return getDois().isEmpty() && getQueryParams().isEmpty();
+    }
+
+    private void validateNoConflictingDois() {
+        Set<String> excluded = getExcludedDois().stream()
+                .map(DataciteHarvesterConfig::toLowerCase)
+                .collect(toSet());
+        List<String> conflicting = getDois().stream()
+                .filter(doi -> excluded.contains(toLowerCase(doi)))
+                .collect(toList());
+        if (!conflicting.isEmpty()) {
+            throw new DataciteConflictingDoisException(conflicting);
+        }
+    }
+
+    private static String toLowerCase(String doi) {
+        return doi.toLowerCase(Locale.ROOT);
+    }
+
+    /**
+     * Strips the surrounding spaces and the prefix of each DOI, and keeps
+     * only the first of those that differ at most in letter case.
+     */
+    private static List<String> normalizeDois(List<String> dois) {
+        if (dois == null) {
+            return null;
+        }
+        Set<String> seen = new HashSet<>();
+        return dois.stream()
+                .map(doi -> DOI_PREFIX.matcher(trimToEmpty(doi)).replaceFirst(""))
+                .filter(doi -> seen.add(toLowerCase(doi)))
+                .collect(toList());
     }
 
     private boolean limitsNoSearch() {
@@ -238,7 +305,11 @@ public class DataciteHarvesterConfig {
     // -------------------- SETTERS --------------------
 
     public void setDois(List<String> dois) {
-        this.dois = dois;
+        this.dois = normalizeDois(dois);
+    }
+
+    public void setExcludedDois(List<String> excludedDois) {
+        this.excludedDois = normalizeDois(excludedDois);
     }
 
     public void setQueryParams(Map<String, String> queryParams) {

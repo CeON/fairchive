@@ -107,6 +107,104 @@ public class DataciteHarvesterConfigTest {
     }
 
     @Test
+    public void fromJson__doiPrefixesRemoved() {
+        // given
+        String json = "{ \"dois\": [ \" https://doi.org/10.5072/a \" ], "
+                + "\"excludedDois\": [ \"doi:10.5072/b\", \"http://dx.doi.org/10.5072/c\" ] }";
+
+        // when
+        DataciteHarvesterConfig config = DataciteHarvesterConfig.fromJson(json);
+
+        // then
+        assertThat(config.getDois()).containsExactly("10.5072/a");
+        assertThat(config.getExcludedDois()).containsExactly("10.5072/b", "10.5072/c");
+    }
+
+    @Test
+    public void fromJson__repeatedDoisKeptOnce() {
+        // given
+        String json = "{ \"dois\": [ \"10.5072/a\", \"10.5072/b\", \"10.5072/A\" ], "
+                + "\"excludedDois\": [ \"10.5072/C\", \"doi:10.5072/c\", \"10.5072/d\" ] }";
+
+        // when
+        DataciteHarvesterConfig config = DataciteHarvesterConfig.fromJson(json);
+
+        // then
+        assertThat(config.getDois()).containsExactly("10.5072/a", "10.5072/b");
+        assertThat(config.getExcludedDois()).containsExactly("10.5072/C", "10.5072/d");
+    }
+
+    @Test
+    public void toJson__excludedDoisReadBack() {
+        // given
+        DataciteHarvesterConfig config = new DataciteHarvesterConfig();
+        config.setExcludedDois(singletonList("10.5072/a"));
+
+        // when
+        String json = config.toJson();
+
+        // then
+        assertThat(DataciteHarvesterConfig.fromJson(json).getExcludedDois()).containsExactly("10.5072/a");
+    }
+
+    @Test
+    public void getExcludedDois__emptyByDefault() {
+        // given
+        DataciteHarvesterConfig config = parse("{ \"dois\": [ \"10.5072/a\" ] }");
+
+        // when & then
+        assertThat(config.getExcludedDois()).isEmpty();
+    }
+
+    @Test
+    public void validate__invalidExcludedDoi() {
+        // given
+        DataciteHarvesterConfig config = parse("{ \"dois\": [ \"10.5072/a\" ], \"excludedDois\": [ \"10.5072\" ] }");
+
+        // when & then
+        assertThatThrownBy(config::validate)
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessage("Invalid DOI: 10.5072");
+    }
+
+    @Test
+    public void validate__excludedDoisOnly() {
+        // given
+        DataciteHarvesterConfig config = parse("{ \"excludedDois\": [ \"10.5072/a\" ] }");
+
+        // when & then
+        assertThatThrownBy(config::validate)
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessage("Missing DOI's or query parameters");
+    }
+
+    @Test
+    public void validate__doiImportedAndExcluded() {
+        // given
+        DataciteHarvesterConfig config = parse("{ \"dois\": [ \"10.5072/ABC\", \"10.5072/def\" ], "
+                + "\"excludedDois\": [ \"https://doi.org/10.5072/abc\" ] }");
+
+        // when & then
+        assertThatThrownBy(config::validate)
+                .isInstanceOf(DataciteConflictingDoisException.class)
+                .hasMessage("These DOIs are both to import and to exclude: 10.5072/ABC."
+                        + " Remove them from one of the lists.");
+    }
+
+    @Test
+    public void validate__repeatedDoiImportedAndExcluded_namedOnce() {
+        // given
+        DataciteHarvesterConfig config = parse("{ \"dois\": [ \"10.5072/a\", \"10.5072/A\" ], "
+                + "\"excludedDois\": [ \"10.5072/a\" ] }");
+
+        // when & then
+        assertThatThrownBy(config::validate)
+                .isInstanceOf(DataciteConflictingDoisException.class)
+                .hasMessage("These DOIs are both to import and to exclude: 10.5072/a."
+                        + " Remove them from one of the lists.");
+    }
+
+    @Test
     public void validate__invalidDoi() {
         // given
         DataciteHarvesterConfig config = parse("{ \"dois\": [ \"10.5072\" ] }");

@@ -610,7 +610,7 @@ public class HarvestingClientsPage implements java.io.Serializable {
             this.createStep = CreateStep.THREE;
         } catch (IllegalArgumentException e) {
             FacesContext.getCurrentInstance().addMessage(null, new FacesMessage(FacesMessage.SEVERITY_ERROR,
-                    getStringFromBundle("harvestclients.newClientDialog.datacite.invalid"), e.getMessage()));
+                    getStringFromBundle("harvestclients.newClientDialog.datacite.invalid"), dataciteConfigError(e)));
         }
     }
 
@@ -628,7 +628,9 @@ public class HarvestingClientsPage implements java.io.Serializable {
             dryRun = dataciteDOIHarvester.dryRunInBackground(dataciteConfigForm.toConfig(),
                     isEditMode() ? getSelectedClient().getId() : null, progress);
             dryRunProgress = progress;
-        } catch (IllegalArgumentException | ImportException e) {
+        } catch (IllegalArgumentException e) {
+            dryRunError = dataciteConfigError(e);
+        } catch (ImportException e) {
             dryRunError = e.getMessage();
         }
     }
@@ -1366,6 +1368,13 @@ public class HarvestingClientsPage implements java.io.Serializable {
     }
 
     // -------------------- PRIVATE ---------------------
+
+    private static String dataciteConfigError(IllegalArgumentException e) {
+        return e instanceof DataciteConflictingDoisException
+                ? getStringFromBundle("harvestclients.newClientDialog.datacite.conflictingDois",
+                        ((DataciteConflictingDoisException) e).getDoisShown())
+                : e.getMessage();
+    }
 
     private void resetDryRun() {
         cancelDryRun();

@@ -562,6 +562,34 @@ public class JsonParserTest {
 	}
 
 	@Test
+	public void parseHarvestingClient__dataciteConfigExcludedDois() throws JsonParseException {
+		// given
+		JsonObject clientJson = json("{ \"type\": \"DATACITE_DOI\", \"dataciteConfig\": { "
+				+ "\"queryParams\": { \"query\": \"AGH\" }, \"excludedDois\": [ \"doi:10.5072/b\" ] } }");
+		HarvestingClient client = new HarvestingClient();
+
+		// when
+		sut.parseHarvestingClient(clientJson, client);
+
+		// then
+		assertThat(DataciteHarvesterConfig.fromJson(client.getHarvesterConfig()).getExcludedDois())
+				.containsExactly("10.5072/b");
+	}
+
+	@Test
+	public void parseHarvestingClient__dataciteConfigConflictingDois() {
+		// given
+		JsonObject clientJson = json("{ \"type\": \"DATACITE_DOI\", \"dataciteConfig\": { "
+				+ "\"dois\": [ \"10.5072/a\" ], \"excludedDois\": [ \"10.5072/A\" ] } }");
+
+		// when & then
+		assertThatThrownBy(() -> sut.parseHarvestingClient(clientJson, new HarvestingClient()))
+				.isInstanceOf(JsonParseException.class)
+				.hasMessage("Invalid dataciteConfig: These DOIs are both to import and to exclude: 10.5072/a."
+						+ " Remove them from one of the lists.");
+	}
+
+	@Test
 	public void parseHarvestingClient__dataciteConfigMissing() {
 		// given
 		JsonObject clientJson = json("{ \"type\": \"DATACITE_DOI\" }");

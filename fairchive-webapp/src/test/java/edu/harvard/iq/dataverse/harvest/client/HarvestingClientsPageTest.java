@@ -490,6 +490,24 @@ public class HarvestingClientsPageTest {
     }
 
     @Test
+    public void validateDataciteConfig__conflictingDois_polishMessage() {
+        // given
+        mockPolishFacesContext();
+        page.initNewDataciteClient(null);
+        page.getDataciteConfigForm().setDois("10.5072/a");
+        page.getDataciteConfigForm().setExcludedDois("10.5072/A");
+
+        // when
+        page.validateDataciteConfig();
+
+        // then
+        ArgumentCaptor<FacesMessage> message = ArgumentCaptor.forClass(FacesMessage.class);
+        verify(FacesContext.getCurrentInstance()).addMessage(isNull(), message.capture());
+        assertThat(message.getValue().getDetail()).isEqualTo("Te DOI s\u0105 jednocze\u015bnie na li\u015bcie"
+                + " do zaimportowania i do wykluczenia: 10.5072/a. Usu\u0144 je z jednej z list.");
+    }
+
+    @Test
     public void validateDataciteConfig__invalid() {
         // given
         FacesContext facesContext = mockEnglishFacesContext();
@@ -961,6 +979,24 @@ public class HarvestingClientsPageTest {
 
         // then
         assertThat(page.isDryRunInProgress()).isTrue();
+    }
+
+    @Test
+    public void startDryRun__conflictingDois() {
+        // given
+        mockEnglishFacesContext();
+        page.initNewDataciteClient(null);
+        page.dataciteDOIHarvester = mock(DataciteDOIHarvester.class);
+        page.getDataciteConfigForm().setDois("10.5072/a");
+        page.getDataciteConfigForm().setExcludedDois("10.5072/a");
+
+        // when
+        page.startDryRun();
+
+        // then
+        assertThat(page.getDryRunError()).isEqualTo("These DOIs are both to import and to exclude: 10.5072/a."
+                + " Remove them from one of the lists.");
+        verifyNoInteractions(page.dataciteDOIHarvester);
     }
 
     @Test
