@@ -38,12 +38,6 @@ public class DataciteHarvesterConfigForm implements Serializable {
 
     private static final Pattern LINE_BREAK = Pattern.compile("\\R");
 
-    /**
-     * What may precede a DOI pasted as a link or with its scheme:
-     * {@code https://doi.org/}, {@code http://dx.doi.org/}, {@code doi:}.
-     */
-    private static final Pattern DOI_PREFIX = Pattern.compile("^(?i)(https?://(dx\\.)?doi\\.org/|doi:)");
-
     private String query;
 
     private List<String> resourceTypes = new ArrayList<>(singletonList(DEFAULT_RESOURCE_TYPE));
@@ -51,6 +45,8 @@ public class DataciteHarvesterConfigForm implements Serializable {
     private String additionalParams;
 
     private String dois;
+
+    private String excludedDois;
 
     private Integer maxRecords;
 
@@ -78,6 +74,7 @@ public class DataciteHarvesterConfigForm implements Serializable {
                 .map(param -> param.getKey() + PARAM_SEPARATOR + param.getValue())
                 .collect(joining(LINE_SEPARATOR));
         this.dois = String.join(LINE_SEPARATOR, config.getDois());
+        this.excludedDois = String.join(LINE_SEPARATOR, config.getExcludedDois());
         this.maxRecords = config.getConfiguredMaxRecords();
     }
 
@@ -114,6 +111,13 @@ public class DataciteHarvesterConfigForm implements Serializable {
         return dois;
     }
 
+    /**
+     * The DOIs never imported, even if the query matches them, one per line.
+     */
+    public String getExcludedDois() {
+        return excludedDois;
+    }
+
     public Integer getMaxRecords() {
         return maxRecords;
     }
@@ -142,9 +146,8 @@ public class DataciteHarvesterConfigForm implements Serializable {
         DataciteHarvesterConfig config = new DataciteHarvesterConfig();
         config.setQueryParams(queryParams);
         config.setResourceTypes(resourceTypes == null ? emptyList() : resourceTypes);
-        config.setDois(nonBlankLines(dois)
-                .map(doi -> DOI_PREFIX.matcher(doi).replaceFirst(""))
-                .collect(toList()));
+        config.setDois(nonBlankLines(dois).collect(toList()));
+        config.setExcludedDois(nonBlankLines(excludedDois).collect(toList()));
         config.setMaxRecords(maxRecords);
         config.validate();
         return config;
@@ -209,6 +212,10 @@ public class DataciteHarvesterConfigForm implements Serializable {
 
     public void setDois(String dois) {
         this.dois = dois;
+    }
+
+    public void setExcludedDois(String excludedDois) {
+        this.excludedDois = excludedDois;
     }
 
     public void setMaxRecords(Integer maxRecords) {

@@ -492,6 +492,84 @@ public class DataciteDOIHarvesterTest {
     }
 
     @Test
+    public void harvest__excludedDoi_notImported() throws ImportException, IOException {
+        // given
+        when(dataCiteRestApiClient.searchDois(eq(datasetsOnly(QUERY)), eq("1"), eq(1000), any()))
+                .thenReturn(page(2, null, DOI_REPO.get(0), DOI_REPO.get(1)));
+        DataciteHarvesterConfig config = queryConfig();
+        config.setExcludedDois(singletonList(DOI_REPO.get(0).getFull()));
+        mockHarvesterConfig(config);
+        mockHarvestedDatasets();
+
+        // when
+        HarvesterResult result = harvest();
+
+        // then
+        verify(importService, never()).doImportHarvestedDataset(any(), any(), eq(DOI_REPO.get(0).getFull()),
+                any(DatasetDTO.class), any());
+        assertThat(result.getNumHarvested()).isEqualTo(1);
+        assertThat(result.getNumDeleted()).isEqualTo(0);
+    }
+
+    @Test
+    public void harvest__excludedDoi_harvestedDatasetRemoved() throws ImportException, IOException {
+        // given
+        DataciteHarvesterConfig.DOIValue doi = newDOI("10.18150/abc");
+        when(dataCiteRestApiClient.searchDois(eq(datasetsOnly(QUERY)), eq("1"), eq(1000), any()))
+                .thenReturn(page(1, null, doi));
+        DataciteHarvesterConfig config = queryConfig();
+        config.setExcludedDois(singletonList("10.18150/ABC"));
+        mockHarvesterConfig(config);
+        mockHarvestedDatasets(new HarvestedDatasetState(100L, doi.getFull(), date(UPDATED)));
+
+        // when
+        HarvesterResult result = harvest();
+
+        // then
+        verify(deleteHarvestedDatasetsService).removeHarvestedDatasetByIdInNewTransaction(100L);
+        verifyNoInteractions(importService);
+        assertThat(result.getNumDeleted()).isEqualTo(1);
+        assertThat(result.getNumUnchanged()).isEqualTo(0);
+    }
+
+    @Test
+    public void harvest__excludedDoi_countsTowardsMaxRecords() throws IOException {
+        // given
+        when(dataCiteRestApiClient.searchDois(eq(datasetsOnly(QUERY)), eq("1"), eq(1000), any()))
+                .thenReturn(page(2, null, DOI_REPO.get(0), DOI_REPO.get(1)));
+        DataciteHarvesterConfig config = queryConfig();
+        config.setMaxRecords(1);
+        config.setExcludedDois(singletonList(DOI_REPO.get(0).getFull()));
+        mockHarvesterConfig(config);
+        mockHarvestedDatasets(new HarvestedDatasetState(100L, DOI_REPO.get(0).getFull(), date(UPDATED)));
+
+        // when & then
+        assertThatThrownBy(this::harvest)
+                .isInstanceOf(ImportException.class)
+                .hasMessage("The query matches 2 records, the limit is 1");
+        verifyNoInteractions(importService, deleteHarvestedDatasetsService);
+    }
+
+    @Test
+    public void dryRun__excludedDois() throws ImportException, IOException {
+        // given
+        when(dataCiteRestApiClient.searchDois(eq(dryRunSearch(QUERY)), eq("1"), eq(1000), any()))
+                .thenReturn(page(3, null, DOI_REPO.get(0), DOI_REPO.get(1), DOI_REPO.get(2)));
+        when(datasetRepository.findHarvestedDatasetStates(CLIENT_ID)).thenReturn(singletonList(
+                new HarvestedDatasetState(100L, DOI_REPO.get(1).getFull(), date(UPDATED))));
+        DataciteHarvesterConfig config = queryConfig();
+        config.setExcludedDois(asList(DOI_REPO.get(0).getFull(), DOI_REPO.get(1).getFull()));
+
+        // when
+        DataciteDryRunResult result = dataciteDOIHarvester.dryRun(config, CLIENT_ID, new DataciteReadProgress());
+
+        // then
+        assertThat(result.getAdded()).isEqualTo(1);
+        assertThat(result.getUnchanged()).isEqualTo(0);
+        assertThat(result.getRemovedDois()).containsExactly(DOI_REPO.get(1).getFull());
+    }
+
+    @Test
     public void dryRun() throws ImportException, IOException {
         // given
         when(dataCiteRestApiClient.searchDois(eq(dryRunSearch(QUERY)), eq("1"), eq(1000), any()))

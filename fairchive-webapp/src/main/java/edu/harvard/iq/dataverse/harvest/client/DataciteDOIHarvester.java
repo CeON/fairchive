@@ -42,8 +42,9 @@ import static javax.ejb.TransactionAttributeType.NOT_SUPPORTED;
  * ({@link DataciteReconciliation}): it imports the records not harvested yet,
  * replaces the datasets whose records changed since they were harvested,
  * leaves the others alone, and removes the datasets whose records DataCite no
- * longer returns &ndash; withdrawn at the source, or out of the query. It
- * removes nothing unless it read everything DataCite returns.
+ * longer returns &ndash; withdrawn at the source, or out of the query. A DOI
+ * the configuration excludes counts as not returned. It removes nothing unless
+ * it read everything DataCite returns.
  * <p>
  * Runs outside any transaction: each dataset is imported or removed in a
  * transaction of its own, so that one failing does not undo the others.
@@ -112,13 +113,14 @@ public class DataciteDOIHarvester implements Harvester {
             throws ImportException {
         DataciteHarvesterConfig config = readConfig(harvestingClient);
         DataciteReconciliation reconciliation = new DataciteReconciliation(
-                datasetRepository.findHarvestedDatasetStates(harvestingClient.getId()));
+                datasetRepository.findHarvestedDatasetStates(harvestingClient.getId()), config.getExcludedDois());
         HarvesterResult rs = new HarvesterResult();
 
         forEachRecord(config, config.getSearchParams(), hdLogger, new DataciteReadProgress(),
                 record -> harvestRecord(rs, dataverseRequest, harvestingClient, hdLogger, reconciliation, record));
         for (HarvestedDatasetState removed : reconciliation.getRemoved()) {
-            removeDataset(rs, harvestingClient, hdLogger, removed);
+            removeDataset(rs, harvestingClient, hdLogger, removed,
+                    reconciliation.isExcluded(removed.getHarvestIdentifier()));
         }
 
         return rs;
@@ -143,7 +145,7 @@ public class DataciteDOIHarvester implements Harvester {
         validate(config);
         DataciteReconciliation reconciliation = new DataciteReconciliation(harvestingClientId == null
                 ? emptyList()
-                : datasetRepository.findHarvestedDatasetStates(harvestingClientId));
+                : datasetRepository.findHarvestedDatasetStates(harvestingClientId), config.getExcludedDois());
         DataciteDryRunResult result = new DataciteDryRunResult();
 
         Map<String, String> searchParams = new LinkedHashMap<>(config.getSearchParams());
@@ -281,7 +283,7 @@ public class DataciteDOIHarvester implements Harvester {
         RecordStatus status = reconciliation.classify(attributes.getDoi(), attributes.getUpdated());
         if (status == RecordStatus.UNCHANGED) {
             rs.incrementUnchanged();
-        } else if (status != RecordStatus.DUPLICATE) {
+        } else if (status == RecordStatus.NEW || status == RecordStatus.CHANGED) {
             importRecord(rs, dataverseRequest, harvestingClient, hdLogger, record, status);
         }
     }
@@ -307,11 +309,12 @@ public class DataciteDOIHarvester implements Harvester {
     }
 
     private void removeDataset(HarvesterResult rs, HarvestingClient harvestingClient, Logger hdLogger,
-                               HarvestedDatasetState removed) {
+                               HarvestedDatasetState removed, boolean excluded) {
         try {
             deleteHarvestedDatasetsService.removeHarvestedDatasetByIdInNewTransaction(removed.getDatasetId());
             rs.incrementDeleted();
-            hdLogger.info("Removed DOI (" + removed.getHarvestIdentifier() + "), no longer returned by DataCite");
+            hdLogger.info("Removed DOI (" + removed.getHarvestIdentifier() + "), "
+                    + (excluded ? "excluded in the client configuration" : "no longer returned by DataCite"));
         } catch (Exception e) {
             rs.incrementFailed();
             hdLogger.log(Level.SEVERE, "Failed to remove DOI (" + removed.getHarvestIdentifier() + "); client "

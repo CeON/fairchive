@@ -22,7 +22,7 @@ class DataciteReconciliationTest {
     @Test
     void classify__notHarvested() {
         // given
-        DataciteReconciliation reconciliation = new DataciteReconciliation(emptyList());
+        DataciteReconciliation reconciliation = new DataciteReconciliation(emptyList(), emptyList());
 
         // when
         RecordStatus status = reconciliation.classify("10.18150/abc", UPDATED);
@@ -106,7 +106,7 @@ class DataciteReconciliationTest {
     @Test
     void classify__secondTime() {
         // given
-        DataciteReconciliation reconciliation = new DataciteReconciliation(emptyList());
+        DataciteReconciliation reconciliation = new DataciteReconciliation(emptyList(), emptyList());
         reconciliation.classify("10.18150/abc", UPDATED);
 
         // when
@@ -117,11 +117,53 @@ class DataciteReconciliationTest {
     }
 
     @Test
+    void classify__excludedDoiCaseIgnored() {
+        // given
+        DataciteReconciliation reconciliation = new DataciteReconciliation(emptyList(), singletonList("10.18150/ABC"));
+
+        // when
+        RecordStatus status = reconciliation.classify("10.18150/abc", UPDATED);
+
+        // then
+        assertThat(status).isEqualTo(RecordStatus.EXCLUDED);
+    }
+
+    @Test
+    void isExcluded__excludedDoiCaseIgnored() {
+        // given
+        DataciteReconciliation reconciliation = new DataciteReconciliation(emptyList(), singletonList("10.18150/ABC"));
+
+        // when & then
+        assertThat(reconciliation.isExcluded("10.18150/abc")).isTrue();
+    }
+
+    @Test
+    void isExcluded__otherDoi() {
+        // given
+        DataciteReconciliation reconciliation = new DataciteReconciliation(emptyList(), singletonList("10.18150/ABC"));
+
+        // when & then
+        assertThat(reconciliation.isExcluded("10.18150/def")).isFalse();
+    }
+
+    @Test
+    void getRemoved__excludedAlthoughFound() {
+        // given
+        HarvestedDatasetState harvested = new HarvestedDatasetState(1L, "10.18150/abc", date(UPDATED));
+        DataciteReconciliation reconciliation = new DataciteReconciliation(singletonList(harvested),
+                singletonList("10.18150/ABC"));
+        reconciliation.classify("10.18150/abc", UPDATED);
+
+        // when & then
+        assertThat(reconciliation.getRemoved()).containsExactly(harvested);
+    }
+
+    @Test
     void getRemoved() {
         // given
         HarvestedDatasetState found = new HarvestedDatasetState(1L, "10.18150/found", date(UPDATED));
         HarvestedDatasetState notFound = new HarvestedDatasetState(2L, "10.18150/gone", date(UPDATED));
-        DataciteReconciliation reconciliation = new DataciteReconciliation(asList(found, notFound));
+        DataciteReconciliation reconciliation = new DataciteReconciliation(asList(found, notFound), emptyList());
         reconciliation.classify("10.18150/FOUND", UPDATED);
 
         // when & then
@@ -132,7 +174,7 @@ class DataciteReconciliationTest {
     void getRemoved__nothingFound() {
         // given
         HarvestedDatasetState harvested = new HarvestedDatasetState(1L, "10.18150/abc", date(UPDATED));
-        DataciteReconciliation reconciliation = new DataciteReconciliation(singletonList(harvested));
+        DataciteReconciliation reconciliation = new DataciteReconciliation(singletonList(harvested), emptyList());
 
         // when & then
         assertThat(reconciliation.getRemoved()).containsExactly(harvested);
@@ -160,7 +202,8 @@ class DataciteReconciliationTest {
     // -------------------- PRIVATE --------------------
 
     private static DataciteReconciliation givenHarvested(String doi, Date sourceUpdateTime) {
-        return new DataciteReconciliation(singletonList(new HarvestedDatasetState(1L, doi, sourceUpdateTime)));
+        return new DataciteReconciliation(
+                singletonList(new HarvestedDatasetState(1L, doi, sourceUpdateTime)), emptyList());
     }
 
     private static Date date(String iso) {

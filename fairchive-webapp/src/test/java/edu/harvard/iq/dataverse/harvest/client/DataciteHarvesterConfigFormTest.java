@@ -27,6 +27,7 @@ public class DataciteHarvesterConfigFormTest {
         assertThat(form.getQuery()).isEqualTo("creators.affiliation.name:AGH");
         assertThat(form.getAdditionalParams()).isEqualTo("affiliation-country=PL\nclient-id=cern.zenodo");
         assertThat(form.getDois()).isEqualTo("10.5072/ABC\n10.5072/DEF");
+        assertThat(form.getExcludedDois()).isEqualTo("10.5072/X\n10.5072/Y");
         assertThat(form.getResourceTypes()).containsExactly("dataset", "image");
         assertThat(form.getMaxRecords()).isEqualTo(20);
     }
@@ -199,6 +200,36 @@ public class DataciteHarvesterConfigFormTest {
     }
 
     @Test
+    public void toConfig__excludedDois() {
+        // given
+        DataciteHarvesterConfigForm form = new DataciteHarvesterConfigForm();
+        form.setQuery("publicationYear:2023");
+        form.setExcludedDois(" 10.5072/ABC \r\n\r\nhttps://doi.org/10.5072/DEF\n");
+
+        // when
+        DataciteHarvesterConfig config = form.toConfig();
+
+        // then
+        assertThat(config.getExcludedDois()).containsExactly("10.5072/ABC", "10.5072/DEF");
+    }
+
+    @Test
+    public void toConfig__repeatedDoisKeptOnce() {
+        // given
+        DataciteHarvesterConfigForm form = new DataciteHarvesterConfigForm();
+        form.setQuery("publicationYear:2023");
+        form.setDois("10.5072/abc\n10.5072/ABC");
+        form.setExcludedDois("10.5072/DEF\nhttps://doi.org/10.5072/def");
+
+        // when
+        DataciteHarvesterConfig config = form.toConfig();
+
+        // then
+        assertThat(config.getDois()).containsExactly("10.5072/abc");
+        assertThat(config.getExcludedDois()).containsExactly("10.5072/DEF");
+    }
+
+    @Test
     public void toConfig__maxRecords() {
         // given
         DataciteHarvesterConfigForm form = new DataciteHarvesterConfigForm();
@@ -285,6 +316,7 @@ public class DataciteHarvesterConfigFormTest {
         DataciteHarvesterConfig config = new DataciteHarvesterConfig();
         config.setQueryParams(queryParams);
         config.setDois(asList("10.5072/ABC", "10.5072/DEF"));
+        config.setExcludedDois(asList("10.5072/X", "10.5072/Y"));
         config.setResourceTypes(asList("dataset", "image"));
         config.setMaxRecords(20);
         return config;
