@@ -157,8 +157,9 @@ public class DataciteHarvesterConfig {
         }
         try {
             DataciteHarvesterConfig config = new Gson().fromJson(json, DataciteHarvesterConfig.class);
-            config.setDois(config.dois);
-            config.setExcludedDois(config.excludedDois);
+            // Gson fills in the fields directly, only the setters normalize the DOIs
+            config.setDois(config.getDois());
+            config.setExcludedDois(config.getExcludedDois());
             return config;
         } catch (JsonParseException e) {
             throw new IllegalArgumentException("Malformed DataCite harvester configuration: " + e.getMessage(), e);
@@ -270,9 +271,6 @@ public class DataciteHarvesterConfig {
      * only the first of those that differ at most in letter case.
      */
     private static List<String> normalizeDois(List<String> dois) {
-        if (dois == null) {
-            return null;
-        }
         Set<String> seen = new HashSet<>();
         return dois.stream()
                 .map(doi -> DOI_PREFIX.matcher(trimToEmpty(doi)).replaceFirst(""))
