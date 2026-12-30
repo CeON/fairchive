@@ -144,13 +144,22 @@ public class ApiBlockingFilter implements javax.servlet.Filter {
     		final ServletResponse response, final FilterChain chain) 
     		throws IOException, ServletException {
 
+        final HttpServletRequest hsr = (HttpServletRequest) request;
+        final String requestURI = hsr.getRequestURI();
+
+        // Reject matrix parameters to prevent discrepancies between servlet
+        // filter path matching and Jersey resource matching, which could
+        // otherwise allow bypassing API endpoint blocking.
+        if (containsMatrixParameters(requestURI)) {
+            rejectMatrixParameters(response);
+            return;
+        }
+
         final String endpointList = this.settings.getValueForKey(BlockedApiEndpoints);
         if (!endpointList.equals(this.lastEndpointList)) {
             updateBlockedPoints();
         }
 
-        final HttpServletRequest hsr = (HttpServletRequest) request;
-        final String requestURI = hsr.getRequestURI();
         final String apiEndpoint = canonize(requestURI.substring(hsr.getServletPath().length()));
         for (final String prefix : this.blockedApiEndpoints) {
             if (apiEndpoint.startsWith(prefix)) {
@@ -194,4 +203,20 @@ public class ApiBlockingFilter implements javax.servlet.Filter {
         return in;
     }
 
+    private static boolean containsMatrixParameters(final String requestURI) {
+        return requestURI.indexOf(';') >= 0
+                || requestURI.contains("%3B")
+                || requestURI.contains("%3b");
+    }
+
+    private static void rejectMatrixParameters(final ServletResponse response)
+            throws IOException {
+
+        final HttpServletResponse httpResponse = (HttpServletResponse) response;
+        httpResponse.setStatus(HttpServletResponse.SC_BAD_REQUEST);
+        httpResponse.setContentType("application/json");
+        httpResponse.setCharacterEncoding("UTF-8");
+        httpResponse.getWriter().println(
+                "{\"status\":\"error\", \"message\":\"Matrix parameters are not supported\"}");
+    }
 }
