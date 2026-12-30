@@ -30,8 +30,12 @@ import org.junit.jupiter.api.Test;
 import javax.inject.Inject;
 
 import java.io.IOException;
+import java.util.Arrays;
 import java.util.Collections;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
+import java.util.function.Function;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -145,9 +149,8 @@ public class SearchServiceBeanIT extends WebappArquillianDeployment {
                 "datafile_58_draft",
                 "datafile_55_draft", "datafile_53_draft", // both have the same create date
                 "dataset_66_draft", "dataset_69", "dataset_71_draft", "dataset_56_draft", "dataset_56", "dataset_57", "dataset_101", "dataset_102");
-        searchService.search(adminDataverseRequest, dataverses, "*", SearchForTypes.all(), Collections.emptyList(), "nameSort", SortOrder.asc, 0, 20, false)
-            .getSolrSearchResults().forEach(r -> System.out.println(r.getId() + " - " + r.getTitle() + " - " + r.getName()));
-        assertSearchResultIds(searchService.search(adminDataverseRequest, dataverses, "*", SearchForTypes.all(), Collections.emptyList(), "nameSort", SortOrder.asc, 0, 20, false),
+        assertSearchResultIds(searchService.search(adminDataverseRequest, dataverses, "*", SearchForTypes.all(), Collections.emptyList(), "nameSort", SortOrder.asc, 0, 30, false),
+                SolrSearchResult::getNameSort,
                 "dataverse_21",         // Andromeda
                 "dataset_57",           // Dataset with versions (ver2)
                 "dataset_66_draft",     // Draft only dataset
@@ -165,9 +168,12 @@ public class SearchServiceBeanIT extends WebappArquillianDeployment {
                 "dataverse_22",         // Zebra
                 "dataset_56_draft",     // null
                 "dataset_56",           // null
-                "dataset_71_draft",
-                "dataset_101",
-                "dataset_102");         
+                "dataset_71_draft",     // null
+                "dataset_72",           // null
+                "dataset_73",           // null
+                "dataset_74",           // null
+                "dataset_101",          // null
+                "dataset_102");         // null
     }
 
     @Test
@@ -177,12 +183,12 @@ public class SearchServiceBeanIT extends WebappArquillianDeployment {
 
         // when & then
 
-        assertSearchResultIds(searchService.search(adminDataverseRequest, dataverses, "*", SearchForTypes.all(), Collections.emptyList(), "dateSort", SortOrder.desc, 0, 5, false),
-                "dataset_74", "dataset_73", "dataset_72", "dataset_57", "dataset_101");
+        assertSearchResultIds(searchService.search(adminDataverseRequest, dataverses, "*", SearchForTypes.all(), Collections.emptyList(), "dateSort", SortOrder.desc, 0, 6, false),
+                "dataset_74", "dataset_73", "dataset_72", "dataset_57", "dataset_101", "dataset_102");
         assertSearchResultIds(searchService.search(adminDataverseRequest, dataverses, "*", SearchForTypes.all(), Collections.emptyList(), "dateSort", SortOrder.desc, 2, 1, false),
                 "dataset_72");
-        assertSearchResultIds(searchService.search(adminDataverseRequest, dataverses, "*", SearchForTypes.all(), Collections.emptyList(), "dateSort", SortOrder.desc, 9, 100, false),
-                "dataset_69", "dataset_71_draft", "datafile_55_draft", "datafile_53_draft", "datafile_58_draft", "dataset_52_draft",
+        assertSearchResultIds(searchService.search(adminDataverseRequest, dataverses, "*", SearchForTypes.all(), Collections.emptyList(), "dateSort", SortOrder.desc, 8, 100, false),
+                "dataset_66_draft", "dataset_69", "dataset_71_draft", "datafile_55_draft", "datafile_53_draft", "datafile_58_draft", "dataset_52_draft",
                 "dataverse_51", "dataverse_68", "dataverse_23", "dataverse_22", "dataverse_21", "dataverse_20",
                 "dataverse_19", "dataverse_67");
     }
@@ -373,10 +379,27 @@ public class SearchServiceBeanIT extends WebappArquillianDeployment {
                 .orElseThrow(IllegalArgumentException::new);
     }
 
+    /**
+     * Asserts the results of a search sorted by date.
+     */
     private void assertSearchResultIds(SolrQueryResponse queryResponse, String ... expectedSolrDocIds) {
+        assertSearchResultIds(queryResponse, SolrSearchResult::getReleaseOrCreateDate, expectedSolrDocIds);
+    }
 
-        assertThat(queryResponse.getSolrSearchResults()).extracting(SolrSearchResult::getId)
-                .containsExactly(expectedSolrDocIds);
+    /**
+     * Asserts the results and their order, except among the results of the
+     * same sort value: their order in Solr changes when it merges the index
+     * segments, which it does in the background.
+     */
+    private void assertSearchResultIds(SolrQueryResponse queryResponse, Function<SolrSearchResult, Object> sortValue,
+                                       String ... expectedSolrDocIds) {
+        List<SolrSearchResult> results = queryResponse.getSolrSearchResults();
+        Map<String, Object> sortValues = new HashMap<>();
+        results.forEach(result -> sortValues.put(result.getId(), sortValue.apply(result)));
 
+        assertThat(results).extracting(SolrSearchResult::getId)
+                .containsExactlyInAnyOrder(expectedSolrDocIds);
+        assertThat(results).extracting(sortValue)
+                .containsExactly(Arrays.stream(expectedSolrDocIds).map(sortValues::get).toArray());
     }
 }
