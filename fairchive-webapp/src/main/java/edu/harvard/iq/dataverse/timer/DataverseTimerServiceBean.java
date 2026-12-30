@@ -35,6 +35,7 @@ import edu.harvard.iq.dataverse.dataset.DatasetCitationsCountUpdater;
 import edu.harvard.iq.dataverse.dataset.DatasetService;
 import edu.harvard.iq.dataverse.engine.command.DataverseRequest;
 import edu.harvard.iq.dataverse.featured.FeaturedDataverseServiceBean;
+import edu.harvard.iq.dataverse.harvest.client.HarvestFailureNotifier;
 import edu.harvard.iq.dataverse.harvest.client.HarvestTimerInfo;
 import edu.harvard.iq.dataverse.harvest.client.HarvesterServiceBean;
 import edu.harvard.iq.dataverse.harvest.client.HarvestingClientDao;
@@ -71,6 +72,8 @@ public class DataverseTimerServiceBean implements Serializable {
     @EJB
     private HarvestingClientDao harvestingClientService;
     @EJB
+    private HarvestFailureNotifier harvestFailureNotifier;
+    @EJB
     private AuthenticationServiceBean authSvc;
     @EJB
     private OAISetServiceBean oaiSetService;
@@ -106,7 +109,8 @@ public class DataverseTimerServiceBean implements Serializable {
             removeAllTimers();
             // no harvest runs yet: a client still marked as harvesting was
             // left so by a run the previous shutdown interrupted
-            harvestingClientService.resetAllHarvestsInProgress(new Date());
+            harvestingClientService.resetAllHarvestsInProgress(new Date())
+                    .forEach(harvestFailureNotifier::notifyInterrupted);
             // create mother timer:
             createMotherTimer();
             // And the export timer (there is only one)
@@ -192,15 +196,9 @@ public class DataverseTimerServiceBean implements Serializable {
                 harvesterService.doHarvest(dataverseRequest, info.getHarvestingClientId());
 
             } catch (Throwable e) {
-                // Harvester Service should be handling any error notifications,
-                // if/when things go wrong.
-                // (TODO: -- verify this logic; harvesterService may still be able
-                // to throw an IOException, if it could not run the harvest at all,
-                // or could not for whatever reason modify the database record...
-                // in this case we should, probably, log the error and try to send
-                // a mail notification. -- L.A. 4.4)
-                //dataverseService.setHarvestResult(info.getHarvestingDataverseId(), harvesterService.HARVEST_RESULT_FAILED);
-                //mailService.sendHarvestErrorNotification(dataverseService.find().getSystemEmail(), dataverseService.find().getName());
+                // Harvester Service notifies the superusers about the runs that
+                // failed. A harvest that ends here could not be started: no run
+                // of it was recorded as failed, so it is only logged.
                 logException(e, logger);
             }
         } else if (timer.getInfo() instanceof ExportTimerInfo) {

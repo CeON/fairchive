@@ -121,9 +121,12 @@ public class HarvestingClientDaoIT extends WebappArquillianDeployment {
         Date restartTime = new Date();
 
         // when
-        harvestingClientDao.resetAllHarvestsInProgress(restartTime);
+        List<ClientHarvestRun> interruptedRuns = harvestingClientDao.resetAllHarvestsInProgress(restartTime);
 
         // then
+        assertThat(interruptedRuns)
+                .extracting(run -> run.getHarvestingClient().getId())
+                .containsExactly(12L);
         HarvestingClient client = harvestingClientDao.find(12L);
         assertThat(client.isHarvestingNow()).isFalse();
         assertThat(client.getLastRun().isFailed()).isTrue();

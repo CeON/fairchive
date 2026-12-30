@@ -43,6 +43,8 @@ public class HarvesterServiceBean {
     private OAIHarvester oaiHarvester;
     @EJB
     private DataciteDOIHarvester dataciteDOIHarvester;
+    @EJB
+    private HarvestFailureNotifier harvestFailureNotifier;
 
     private final Map<HarvestType, Harvester> harvesterMap = new HashMap<>();
 
@@ -68,15 +70,15 @@ public class HarvesterServiceBean {
     public void doAsyncHarvest(final DataverseRequest request, final HarvestingClient client) {
 
         try {
-            doHarvest(request, client.getId());
+            doHarvest(request, client.getId(),
+                    HarvestTrigger.manual(request.getUser().getDisplayInfo().getTitle()));
         } catch (final Exception e) {
-            logger.info("Caught exception running an asynchronous harvest (dataverse \"" + 
-            			client.getName() + "\")");
+            logger.log(SEVERE, "Could not run an asynchronous harvest, client=" + client.getName(), e);
         }
     }
 
     /**
-     * Run a harvest for an individual harvesting Dataverse
+     * Run a scheduled harvest for an individual harvesting Dataverse
      *
      * @param request
      * @param harvestingClientId
@@ -84,7 +86,14 @@ public class HarvesterServiceBean {
      */
     public void doHarvest(final DataverseRequest request, final Long harvestingClientId)
     				throws IOException {
-    	
+        doHarvest(request, harvestingClientId, HarvestTrigger.scheduled());
+    }
+
+    // -------------------- PRIVATE --------------------
+
+    private void doHarvest(final DataverseRequest request, final Long harvestingClientId,
+            final HarvestTrigger trigger) throws IOException {
+
         final HarvestingClient client = harvestingClientService.find(harvestingClientId);
         if (client == null) {
             throw new IOException("No such harvesting client: id=" + harvestingClientId);
@@ -103,8 +112,9 @@ public class HarvesterServiceBean {
         hdLogger.addHandler(fileHandler);
 
         try {
-            if (this.harvestingClientService.startHarvest(harvestingClientId, new Date())) {
-                harvest(request, client, hdLogger);
+            final Date startTime = new Date();
+            if (this.harvestingClientService.startHarvest(harvestingClientId, startTime)) {
+                harvest(request, client, trigger, startTime, hdLogger);
             } else {
                 hdLogger.log(SEVERE, "Cannot begin harvesting, Dataverse " + 
                 		harvestingDataverse.getName() + " is currently being harvested.");
@@ -115,14 +125,13 @@ public class HarvesterServiceBean {
         }
     }
 
-    // -------------------- PRIVATE --------------------
-
     /**
      * Runs a harvest the client was marked for, records its result, and
-     * clears the mark; only the run that set the mark may clear it.
+     * clears the mark; only the run that set the mark may clear it. The
+     * superusers are notified when the harvest fails.
      */
-    private void harvest(final DataverseRequest request, final HarvestingClient client,
-            final Logger hdLogger) {
+    void harvest(final DataverseRequest request, final HarvestingClient client,
+            final HarvestTrigger trigger, final Date startTime, final Logger hdLogger) {
         final Long harvestingClientId = client.getId();
         try {
             final HarvesterResult result = resolveHarvester(client).harvest(request, client, hdLogger);
@@ -144,8 +153,10 @@ public class HarvesterServiceBean {
             // processed some number of datasets, by the time the exception was thrown.
             // We should record that number too. And the number of the datasets that
             // had failed, that we may have counted.  -- L.A. 4.4
-            this.harvestingClientService.setHarvestFailure(harvestingClientId, new Date(),
-                    Objects.toString(e.getMessage(), e.getClass().getName()));
+            final Date failureTime = new Date();
+            final String reason = Objects.toString(e.getMessage(), e.getClass().getName());
+            this.harvestingClientService.setHarvestFailure(harvestingClientId, failureTime, reason);
+            this.harvestFailureNotifier.notifyFailed(client, trigger, startTime, failureTime, reason);
         } finally {
             this.harvestingClientService.resetHarvestInProgress(harvestingClientId);
         }
