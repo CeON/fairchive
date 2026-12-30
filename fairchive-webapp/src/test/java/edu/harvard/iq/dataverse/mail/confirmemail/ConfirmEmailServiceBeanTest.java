@@ -29,6 +29,7 @@ import static java.time.ZoneOffset.UTC;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.when;
 
@@ -58,17 +59,28 @@ class ConfirmEmailServiceBeanTest {
 
         testUsers.put("superAdmin", superAdmin);
 
+        // the users' own confirmation times are out of date, only the
+        // database knows the current ones
         AuthenticatedUser confirmedMail = new AuthenticatedUser();
-        confirmedMail.setEmailConfirmed(new Timestamp(clock.millis()));
+        confirmedMail.setId(1L);
+        AuthenticatedUser unconfirmedMail = new AuthenticatedUser();
+        unconfirmedMail.setId(2L);
+        unconfirmedMail.setEmailConfirmed(new Timestamp(clock.millis()));
 
         testUsers.put("confirmedMail", confirmedMail);
-        testUsers.put("unconfirmedMail", new AuthenticatedUser());
+        testUsers.put("unconfirmedMail", unconfirmedMail);
         testUsers.put("guest", GuestUser.get());
 
         // Unfortunately following mocks have to be established in order to allow
         // the method hasEffectivelyUnconfirmedMail to work properly
         TypedQuery<ConfirmEmailData> typedQuery = Mockito.mock(TypedQuery.class);
         lenient().when(em.createNamedQuery(anyString(), any(Class.class))).thenReturn(typedQuery);
+        TypedQuery<Long> confirmedQuery = mockConfirmedQuery(1L);
+        TypedQuery<Long> unconfirmedQuery = mockConfirmedQuery(0L);
+        TypedQuery<Long> countQuery = Mockito.mock(TypedQuery.class);
+        lenient().when(em.createQuery(anyString(), eq(Long.class))).thenReturn(countQuery);
+        lenient().when(countQuery.setParameter("id", 1L)).thenReturn(confirmedQuery);
+        lenient().when(countQuery.setParameter("id", 2L)).thenReturn(unconfirmedQuery);
         AuthenticationProvider authProvider = Mockito.mock(AuthenticationProvider.class);
         lenient().when(authenticationServiceBean.lookupProvider(any())).thenReturn(authProvider);
         lenient().when(authProvider.isEmailVerified()).thenReturn(false);
@@ -108,5 +120,14 @@ class ConfirmEmailServiceBeanTest {
 
         // then
         assertThat(result).isEqualTo(expected);
+    }
+
+    // -------------------- PRIVATE --------------------
+
+    @SuppressWarnings("unchecked")
+    private TypedQuery<Long> mockConfirmedQuery(long count) {
+        TypedQuery<Long> query = Mockito.mock(TypedQuery.class);
+        lenient().when(query.getSingleResult()).thenReturn(count);
+        return query;
     }
 }
