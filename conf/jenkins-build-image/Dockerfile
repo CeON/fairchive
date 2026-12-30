@@ -6,10 +6,12 @@ RUN addgroup --gid 1000 jenkins && \
 RUN addgroup jenkins root
 
 # Install Tesseract and language packs
-RUN apt-get update && apt-get install -y \
-    tesseract-ocr \
-    tesseract-ocr-eng \  
-    && apt-get clean \
-    && rm -rf /var/lib/apt/lists/*
+# Disabled until https://github.com/CeON/fairchive/issues/3555
+# is fixed
+#RUN apt-get update && apt-get install -y \
+#    tesseract-ocr \
+#    tesseract-ocr-eng \  
+#    && apt-get clean \
+#    && rm -rf /var/lib/apt/lists/*
 
 ENTRYPOINT []
