@@ -327,7 +327,17 @@ public class HarvestingClientsPage implements java.io.Serializable {
     }
 
 
+    /**
+     * Deletes the client chosen with {@link #setClientForDelete}, once the
+     * user has confirmed it. Does nothing when no deletion was asked for:
+     * a client may be selected also because it is, or was, being edited.
+     */
     public void deleteClient() {
+        if (!isDeleteMode()) {
+            logger.warning("Delete called, but the page is not in the delete mode: " + pageMode);
+            return;
+        }
+
         if (selectedClient != null) {
 
             logger.info("proceeding to delete harvesting client " + selectedClient.getName());
@@ -833,7 +843,7 @@ public class HarvestingClientsPage implements java.io.Serializable {
 
 
     public void initNewClient(ActionEvent ae) {
-        //this.selectedClient = new HarvestingClient();
+        this.selectedClient = null;
         this.newNickname = "";
         this.newHarvestingUrl = "";
         this.initialSettingsValidated = false;

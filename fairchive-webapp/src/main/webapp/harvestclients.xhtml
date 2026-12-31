@@ -190,7 +190,10 @@
                             </h:outputFormat>
                         </p>
                         <div class="button-block">
+                            <!-- disabled unless a client is being deleted: it is the first submit button of the form,
+                                 so the browser would press it on Enter in the dialog for creating and editing clients: -->
                             <p:commandButton value="#{bundle.continue}"
+                                             disabled="#{!harvestingClientsPage.deleteMode}"
                                              onclick="PF('deleteConfirmation').hide()"
                                              action="#{harvestingClientsPage.deleteClient()}"
                                              update=":harvestingClientsForm :messagePanel" />
@@ -372,7 +375,7 @@
                                     <div class="button-block">
                                         <p:commandLink type="button" rendered="#{!harvestingClientsPage.initialSettingsValidated}"
                                                         id="validateInitialSettingsBtn"
-                                                        styleClass="btn btn-default"
+                                                        styleClass="btn btn-default press-on-enter"
                                                         oncomplete="PF('newHarvestingClientForm').show();"
                                                         update=":harvestingClientsForm:newHarvestingClientDialog"
                                                         action="#{harvestingClientsPage.validateInitialSettings()}">
@@ -479,7 +482,7 @@
                                         </p:commandLink>
                                         <p:commandLink type="button"
                                                         id="createStepTwoNext"
-                                                        styleClass="btn btn-default"
+                                                        styleClass="btn btn-default press-on-enter"
                                                         update=":harvestingClientsForm:newHarvestingClientDialog"
                                                         oncomplete="primeFacesShowModal('newHarvestingClientForm', this);"
                                                         action="#{harvestingClientsPage.goToStepThree()}">
@@ -731,7 +734,7 @@
                                         </p:commandLink>
                                         <p:commandLink type="button"
                                                         id="createStepTwoDataciteNext"
-                                                        styleClass="btn btn-default"
+                                                        styleClass="btn btn-default press-on-enter"
                                                         update=":harvestingClientsForm:newHarvestingClientDialog"
                                                         oncomplete="primeFacesShowModal('newHarvestingClientForm', this);"
                                                         action="#{harvestingClientsPage.validateDataciteConfig()}">
@@ -860,7 +863,7 @@
                                         </p:commandLink>
                                         <p:commandLink type="button"
                                                         id="createStepThreeNext"
-                                                        styleClass="btn btn-default"
+                                                        styleClass="btn btn-default press-on-enter"
                                                         rendered="#{harvestingClientsPage.harvestTypeOAI}"
                                                         update=":harvestingClientsForm:newHarvestingClientDialog"
                                                         oncomplete="PF('newHarvestingClientForm').show();"
@@ -869,14 +872,14 @@
                                         </p:commandLink>
                                         <!-- a DataCite client has no display step: it is created or saved here -->
                                         <p:commandLink type="button"
-                                                       styleClass="btn btn-default"
+                                                       styleClass="btn btn-default press-on-enter"
                                                        rendered="#{harvestingClientsPage.displayCreateButtonOnScheduleStep()}"
                                                        value="#{bundle['harvestclients.newClientDialog.btn.create']}"
                                                        update="newHarvestingClientDialogContent :messagePanel :harvestingClientsForm clientsTable emptyClientsTable"
                                                        actionListener="#{harvestingClientsPage.createClient}"
                                                        oncomplete="if (args &amp;&amp; !args.validationFailed) PF('newHarvestingClientForm').hide(); else PF('newHarvestingClientForm').show();"/>
                                         <p:commandLink type="button"
-                                                       styleClass="btn btn-default"
+                                                       styleClass="btn btn-default press-on-enter"
                                                        rendered="#{harvestingClientsPage.displaySaveButtonOnScheduleStep()}"
                                                        value="#{bundle['harvestclients.viewEditDialog.btn.save']}"
                                                        update="newHarvestingClientDialogContent :messagePanel :harvestingClientsForm clientsTable emptyClientsTable"
@@ -954,7 +957,7 @@
                                         </p:commandLink>
                                         <!-- note that there are 2 different buttons rendered for "create" and "save"! -->
                                         <p:commandLink type="button" 
-                                                       styleClass="btn btn-default"
+                                                       styleClass="btn btn-default press-on-enter"
                                                        rendered="#{harvestingClientsPage.createMode and harvestingClientsPage.initialSettingsValidated}"
                                                        value="#{bundle['harvestclients.newClientDialog.btn.create']}"
                                                        update="newHarvestingClientDialogContent :messagePanel :harvestingClientsForm clientsTable emptyClientsTable"
@@ -964,7 +967,7 @@
                                                      value="true"/>
                                         </p:commandLink>
                                         <p:commandLink type="button" 
-                                                       styleClass="btn btn-default"
+                                                       styleClass="btn btn-default press-on-enter"
                                                        rendered="#{harvestingClientsPage.editMode and harvestingClientsPage.initialSettingsValidated}"
                                                        value="#{bundle['harvestclients.viewEditDialog.btn.save']}"
                                                        update="newHarvestingClientDialogContent :messagePanel :harvestingClientsForm clientsTable emptyClientsTable"
@@ -985,6 +988,30 @@
                     function toggleScheduling() {
                         $('button[id$="toggleSchedule"]').trigger('click');
                     }
+
+                    // Enter in a text field of the client dialog presses the main button of the current step.
+                    // Bound to the document, because the dialog is replaced on every step.
+                    $(document).on('keydown', '[id="harvestingClientsForm:newHarvestingClientDialog"] input', function (event) {
+                        // a menu or the collection autocomplete has already used this Enter:
+                        if (event.which !== $.ui.keyCode.ENTER || event.isDefaultPrevented()) {
+                            return;
+                        }
+                        event.preventDefault();
+
+                        // a key held down would run through several steps:
+                        if (event.originalEvent.repeat || $(this).is(':radio, :checkbox')) {
+                            return;
+                        }
+                        // each step comes with a new button, so a marked one is still waiting for the server:
+                        $(event.delegateTarget).find('.press-on-enter:visible:not(.pressed-with-enter)')
+                            .addClass('pressed-with-enter')
+                            .trigger('click');
+                    });
+
+                    // a failed request brings no new button, so let Enter press the old one again:
+                    $(document).on('pfAjaxError', function () {
+                        $('.pressed-with-enter').removeClass('pressed-with-enter');
+                    });
                 </script>
             </ui:define>
         </ui:composition>

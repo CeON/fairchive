@@ -424,6 +424,55 @@ public class HarvestingClientsPageTest {
     }
 
     @Test
+    public void initNewClient__clearsClientOfCancelledEdit() {
+        // given
+        page.editClient(givenDataciteClient());
+
+        // when
+        page.initNewClient(null);
+
+        // then
+        assertThat(page.getSelectedClient()).isNull();
+    }
+
+    @Test
+    public void initNewClient__leavesDeleteModeOfCancelledDeletion() {
+        // given
+        page.setClientForDelete(givenDataciteClient());
+
+        // when
+        page.initNewClient(null);
+
+        // then
+        assertThat(page.isDeleteMode()).isFalse();
+    }
+
+    @Test
+    public void editClient__leavesDeleteModeOfCancelledDeletion() {
+        // given
+        page.setClientForDelete(givenDataciteClient());
+
+        // when
+        page.editClient(givenDataciteClient());
+
+        // then
+        assertThat(page.isDeleteMode()).isFalse();
+    }
+
+    @Test
+    public void setClientForDelete__entersDeleteMode() {
+        // given
+        HarvestingClient client = givenDataciteClient();
+
+        // when
+        page.setClientForDelete(client);
+
+        // then
+        assertThat(page.isDeleteMode()).isTrue();
+        assertThat(page.getSelectedClient()).isSameAs(client);
+    }
+
+    @Test
     public void initNewClient__afterDataciteClient() {
         // given
         page.initNewDataciteClient(null);
@@ -646,6 +695,60 @@ public class HarvestingClientsPageTest {
         // then
         assertThat(client.isScheduled()).isFalse();
         verify(page.dataverseTimerService).removeHarvestTimer(client);
+    }
+
+    @Test
+    public void deleteClient__chosenForDelete() throws Exception {
+        // given
+        mockEnglishFacesContext();
+        page.harvestingClientService = mock(HarvestingClientDao.class);
+        HarvestingClientsService harvestingClientsService = mock(HarvestingClientsService.class);
+        FieldUtils.writeField(page, "harvestingClientsService", harvestingClientsService, true);
+        HarvestingClient client = givenDataciteClient();
+        page.setClientForDelete(client);
+
+        // when
+        page.deleteClient();
+
+        // then
+        verify(harvestingClientsService).deleteClient(client);
+        assertThat(page.getSelectedClient()).isNull();
+        assertThat(page.isViewMode()).isTrue();
+    }
+
+    @Test
+    public void deleteClient__editedClient_notDeleted() throws Exception {
+        // given
+        page.harvestingClientService = mock(HarvestingClientDao.class);
+        HarvestingClientsService harvestingClientsService = mock(HarvestingClientsService.class);
+        FieldUtils.writeField(page, "harvestingClientsService", harvestingClientsService, true);
+        HarvestingClient client = givenDataciteClient();
+        page.editClient(client);
+
+        // when
+        page.deleteClient();
+
+        // then
+        verifyNoInteractions(harvestingClientsService, page.harvestingClientService);
+        assertThat(page.getSelectedClient()).isSameAs(client);
+        assertThat(page.isEditMode()).isTrue();
+    }
+
+    @Test
+    public void deleteClient__newClientAfterCancelledDelete_notDeleted() throws Exception {
+        // given
+        page.harvestingClientService = mock(HarvestingClientDao.class);
+        HarvestingClientsService harvestingClientsService = mock(HarvestingClientsService.class);
+        FieldUtils.writeField(page, "harvestingClientsService", harvestingClientsService, true);
+        page.setClientForDelete(givenDataciteClient());
+        page.initNewClient(null);
+
+        // when
+        page.deleteClient();
+
+        // then
+        verifyNoInteractions(harvestingClientsService, page.harvestingClientService);
+        assertThat(page.isCreateMode()).isTrue();
     }
 
     @Test
