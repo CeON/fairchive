@@ -12,6 +12,7 @@ import javax.persistence.EntityManager;
 import javax.persistence.NoResultException;
 import javax.persistence.NonUniqueResultException;
 import javax.persistence.PersistenceContext;
+import java.util.ArrayList;
 import java.util.Date;
 import java.util.List;
 import java.util.logging.Logger;
@@ -113,9 +114,11 @@ public class HarvestingClientDao implements java.io.Serializable {
      * Without this such a client could not be harvested again.
      *
      * @param currentTime recorded as the finish time of the interrupted runs
+     * @return the runs ended
      */
     @TransactionAttribute(TransactionAttributeType.REQUIRES_NEW)
-    public void resetAllHarvestsInProgress(Date currentTime) {
+    public List<ClientHarvestRun> resetAllHarvestsInProgress(Date currentTime) {
+        List<ClientHarvestRun> interruptedRuns = new ArrayList<>();
         List<HarvestingClient> harvestingClients = em.createQuery(
                 "SELECT c FROM HarvestingClient c WHERE c.harvestingNow = true", HarvestingClient.class)
                 .getResultList();
@@ -128,8 +131,10 @@ public class HarvestingClientDao implements java.io.Serializable {
                 lastRun.setFailed();
                 lastRun.setFinishTime(currentTime);
                 lastRun.setErrorMessage(INTERRUPTED_RUN_MESSAGE);
+                interruptedRuns.add(lastRun);
             }
         }
+        return interruptedRuns;
     }
 
     @TransactionAttribute(TransactionAttributeType.REQUIRES_NEW)

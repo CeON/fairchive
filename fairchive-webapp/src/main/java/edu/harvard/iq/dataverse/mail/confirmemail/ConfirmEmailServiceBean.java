@@ -165,13 +165,12 @@ public class ConfirmEmailServiceBean {
     }
 
     /**
-     * Checks if a user email has been verified.
+     * Checks if a user email has been verified. The confirmation is read from
+     * the database: the given user may come from a session, and be out of date.
      * @return true if verified, false otherwise
      */
     public boolean hasVerifiedEmail(AuthenticatedUser user) {
-    	
-    	this.em.refresh(user);       
-    	boolean hasTimestamp = user.getEmailConfirmed() != null;
+        boolean hasTimestamp = isEmailConfirmed(user);
         boolean hasNoStaleVerificationTokens = findSingleConfirmEmailDataByUser(user) == null;
         boolean isVerifiedByAuthProvider = authenticationService.lookupProvider(user).isEmailVerified();
 
@@ -196,6 +195,13 @@ public class ConfirmEmailServiceBean {
     }
 
     // -------------------- PRIVATE --------------------
+
+    private boolean isEmailConfirmed(AuthenticatedUser user) {
+        return em.createQuery("SELECT COUNT(u) FROM AuthenticatedUser u"
+                        + " WHERE u.id = :id AND u.emailConfirmed IS NOT NULL", Long.class)
+                .setParameter("id", user.getId())
+                .getSingleResult() > 0;
+    }
 
     /**
      * This method should be used ONLY in the context of restricting
